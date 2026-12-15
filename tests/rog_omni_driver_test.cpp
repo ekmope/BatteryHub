@@ -6,6 +6,9 @@
 #include <cwctype>
 #include <map>
 
+// rog.cpp localizes its "case" label through T(); this standalone test supplies the English fallback.
+const wchar_t* T(const wchar_t* en) { return en; }
+
 namespace {
 struct Device {
     bool open = true;
