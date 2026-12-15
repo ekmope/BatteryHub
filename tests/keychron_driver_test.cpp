@@ -310,6 +310,26 @@ int main() {
     assert(ctx.out.size() == 1 && ctx.out[0].percent == 100 && ctx.out[0].charging);
     assert(ctx.out[0].name == L"Keychron mouse" && ctx.IsClaimed(0x3434, 0xD031));
 
+    // M3 on its USB cable (3434:D033, issue #4255): the same status request on the mouse's own page-0x8C
+    // collection; same key as the receiver reading, listed as wired and charging.
+    ctx = PollReceiver1k(LegacyCollection(0xD033), Status(0x01, 0x3434, 0xD033, 64, 0x01));
+    assert((featureWrites == std::vector<std::vector<BYTE>>{ { 0x51, 0x06 } }));
+    assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron:D033" && ctx.out[0].name == L"Keychron M3");
+    assert(ctx.out[0].via == L"USB cable" && ctx.out[0].percent == 64 && ctx.out[0].charging);
+    assert(ctx.IsClaimed(0x3434, 0xD033));
+    // Cable and receiver both present: one entry, the cable reading; the receiver is claimed too.
+    featureReply = Status(0x01, 0x3434, 0xD033, 64, 0x01);
+    featureWrites.clear();
+    featureQueued = false;
+    ctx = PollContext{};
+    ctx.colls = { LegacyCollection(0xD033), legacyA };
+    PollKeychron(ctx);
+    assert(ctx.out.size() == 1 && ctx.out[0].via == L"USB cable");
+    assert(ctx.IsClaimed(0x3434, 0xD030));
+    // A wired reply with a foreign vendor id is not a reading.
+    ctx = PollReceiver1k(LegacyCollection(0xD033), Status(0x01, 0x1234, 0xD033, 64, 0));
+    assert(ctx.out.empty() && ctx.claimed.empty());
+
     // Error status, foreign vendor id, battery out of range, or no reply: nothing listed or claimed.
     for (const auto& bad : { Status(0x00, 0x3434, 0xD033, 50, 0), Status(0x01, 0x1234, 0xD033, 50, 0),
                              Status(0x01, 0x3434, 0xD033, 101, 0), std::vector<BYTE>{} }) {
@@ -359,6 +379,74 @@ int main() {
         assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskSlots, kUltraAskBase }));
     }
     ctx = Poll(ultra, { { { 0xB5, 0x03 }, UltraSlots(0, 1) } });
+    assert(ctx.out.empty() && ctx.claimed.empty());
+
+    // Link-KM (D029) with a Keychron M6 (slot pid D064) answers the same B5 03 / B3 06 queries.
+    auto linkKm = UltraCollection();
+    linkKm.pid = 0xD029;
+    ctx = Poll(linkKm, { { { 0xB5, 0x03 }, UltraReply(0xB5, 0x03, { { 2, 0x34 }, { 3, 0x34 }, { 4, 0x64 }, { 5, 0xD0 }, { 6, 1 } }) },
+                         { { 0xB3, 0x06 }, UltraReply(0xB3, 0x06, { { 19, 66 } }) } });
+    assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskSlots, kUltraAskBase }));
+    assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron:D029" && ctx.out[0].name == L"Keychron M6");
+    assert(ctx.out[0].percent == 66 && !ctx.out[0].charging && ctx.out[0].kind == DeviceKind::Mouse);
+
+    // BM25 on Link-KM (D026) or cable (D062): the device key stays the same.
+    auto bm25Receiver = UltraCollection();
+    bm25Receiver.pid = 0xD026;
+    auto bm25Cable = UltraCollection();
+    bm25Cable.pid = 0xD062;
+    const auto bm25Slot = UltraReply(0xB6, 0x03,
+        { { 2, 0x34 }, { 3, 0x34 }, { 4, 0x62 }, { 5, 0xD0 }, { 6, 1 } });
+    ctx = Poll(bm25Receiver, { { { 0xB5, 0x03 }, bm25Slot },
+                               { { 0xB3, 0x06 }, UltraReply(0xB4, 0x06, { { 19, 7 } }) } });
+    assert(ctx.out.size() == 1 && ctx.out[0].name == L"Keychron BM25");
+    assert(ctx.out[0].percent == 7 && !ctx.out[0].charging && ctx.out[0].via == L"2.4 GHz receiver");
+    const auto bm25Key = ctx.out[0].key;
+    ctx = PollAll({ bm25Receiver, bm25Cable }, { { { 0xB5, 0x03 }, bm25Slot },
+                                               { { 0xB3, 0x06 }, UltraReply(0xB4, 0x06, { { 19, 0x8D } }) } });
+    assert(ctx.out.size() == 1 && ctx.out[0].key == bm25Key);
+    assert(ctx.out[0].percent == 13 && ctx.out[0].charging && ctx.out[0].via == L"USB cable");
+    assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskBase }));
+
+    // M6 / M6S on Link-KM (D026, slot pid D064, issue #298): same queries, its own key.
+    auto m6Slot = bm25Slot;
+    m6Slot[5] = 0x64;
+    ctx = Poll(bm25Receiver, { { { 0xB5, 0x03 }, m6Slot },
+                               { { 0xB3, 0x06 }, UltraReply(0xB4, 0x06, { { 19, 0xD5 } }) } });
+    assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskSlots, kUltraAskBase }));
+    assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron:D064" && ctx.out[0].name == L"Keychron M6");
+    assert(ctx.out[0].percent == 85 && ctx.out[0].charging && ctx.out[0].kind == DeviceKind::Mouse);
+
+    auto otherSlot = bm25Slot;
+    otherSlot[5] = 0x99;  // another Link-KM mouse, neither a BM25 nor an M6
+    ctx = Poll(bm25Receiver, { { { 0xB5, 0x03 }, otherSlot } });
+    assert(ctx.out.empty() && writes.size() == 1 && writes[0] == kUltraAskSlots);
+    auto offlineSlot = bm25Slot;
+    offlineSlot[7] = 0;
+    ctx = Poll(bm25Receiver, { { { 0xB5, 0x03 }, offlineSlot } });
+    assert(ctx.out.empty() && writes.size() == 1 && writes[0] == kUltraAskSlots);
+    ctx = Poll(bm25Cable, { { { 0xB3, 0x06 }, UltraReply(0xB6, 0x06, { { 19, 0x8D } }) } });
+    assert(ctx.out.empty());
+
+    // TurboLink 8K receiver (D05A): the same FFC1 collection, slots then base info.
+    auto turbo = UltraCollection();
+    turbo.pid = 0xD05A;
+    ctx = Poll(turbo, { { { 0xB5, 0x03 }, UltraSlots(0, 1) },
+                        { { 0xB3, 0x06 }, UltraReply(0xB3, 0x06, { { 19, 0x80 | 72 } }) } });
+    assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskSlots, kUltraAskBase }));
+    assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron:D05A" && ctx.out[0].name == L"Keychron mouse");
+    assert(ctx.out[0].percent == 72 && ctx.out[0].charging && ctx.out[0].via == L"2.4 GHz receiver");
+    ctx = Poll(turbo, { { { 0xB5, 0x03 }, UltraSlots(0, 0) } });  // mouse off: base info not asked
+    assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskSlots }) && ctx.out.empty());
+
+    // G6 HE 8K on its USB cable (D09D): no slots to ask, base info directly.
+    auto g6Cable = UltraCollection();
+    g6Cable.pid = 0xD09D;
+    ctx = Poll(g6Cable, { { { 0xB3, 0x06 }, UltraReply(0xB3, 0x06, { { 19, 0x80 | 64 } }) } });
+    assert((writes == std::vector<std::vector<BYTE>>{ kUltraAskBase }));
+    assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron:D09D" && ctx.out[0].name == L"Keychron G6 HE 8K");
+    assert(ctx.out[0].percent == 64 && ctx.out[0].charging && ctx.out[0].via == L"USB cable");
+    ctx = Poll(g6Cable, { { { 0xB3, 0x06 }, UltraReply(0xB3, 0x06, { { 19, 0 } }) } });
     assert(ctx.out.empty() && ctx.claimed.empty());
 
     // Other collections on D028 (e.g. FF0B:0104) are not opened by the Ultra-Link path.
@@ -433,5 +521,12 @@ int main() {
     assert((writes == std::vector<std::vector<BYTE>>{ kRawAskSlots, kRawAskQmk }));
     assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron-kb:0A50" && ctx.out[0].name == L"Keychron K5 Max");
     assert(ctx.out[0].percent == 52 && ctx.out[0].millivolts == 3743 && ctx.out[0].charging);
+
+    // K8 Max (3434:0A80) behind the Keychron Link: B2 names the slot, A4 reads the patched firmware.
+    ctx = PollAll({ RawCollection(0xD030) }, { { { 0xB2, 0x00 }, RawReply({ 0xB2, 0x01, 0x34, 0x34, 0x80, 0x0A, 0x01 }) },
+                                               { { 0xA4, 0x00 }, RawReply({ 0xA4, 64, 0xD0, 0x0E, 0 }) } });
+    assert((writes == std::vector<std::vector<BYTE>>{ kRawAskSlots, kRawAskQmk }));
+    assert(ctx.out.size() == 1 && ctx.out[0].key == L"keychron-kb:0A80" && ctx.out[0].name == L"Keychron K8 Max");
+    assert(ctx.out[0].via == L"2.4 GHz receiver" && ctx.out[0].percent == 64 && ctx.out[0].millivolts == 3792 && !ctx.out[0].charging);
     std::puts("Keychron driver tests passed (4K Link, 8K Nordic, 1K receiver, Ultra-Link 8K, Ultra 8K keyboard, no battery, filtering).");
 }

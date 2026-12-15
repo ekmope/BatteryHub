@@ -10,13 +10,18 @@ int main() {
     std::map<std::wstring, int> prefs;
     const std::wstring mouse = L"mouse:key";
     const std::wstring headset = L"headset:key";
-    assert(EffectiveThreshold(prefs, mouse) == 15);
-    assert(OverrideFor(prefs, mouse) == kUseDefault);
-    prefs[mouse] = 20;
-    prefs[headset] = kDisabled;
     assert(EffectiveThreshold(prefs, mouse) == 20);
+    assert(OverrideFor(prefs, mouse) == kUseDefault);
+    prefs[mouse] = 30;
+    prefs[headset] = kDisabled;
+    assert(EffectiveThreshold(prefs, mouse) == 30);
     assert(EffectiveThreshold(prefs, headset) == kDisabled);
-    assert(EffectiveThreshold(prefs, L"other:key") == 15);
+    assert(EffectiveThreshold(prefs, L"other:key") == 20);
+    // The global default only applies without an override.
+    assert(EffectiveThreshold(prefs, L"other:key", 25) == 25);
+    assert(EffectiveThreshold(prefs, L"other:key", kDisabled) == kDisabled);
+    assert(EffectiveThreshold(prefs, mouse, 25) == 30);
+    assert(EffectiveThreshold(prefs, headset, 25) == kDisabled);
     assert(ValidOverride(kDisabled));
     for (int n : kThresholds) assert(ValidOverride(n));
     assert(!ValidOverride(0) && !ValidOverride(51) && !ValidOverride(kUseDefault));
@@ -96,6 +101,57 @@ int main() {
         c.asleep = true;
         limitWarned = false;
         assert(!ShouldNotifyChargeLimit(c, 85, 84, limitWarned));                 // stale reading
+    }
+
+    {   // Tiered low-battery alerts (PR #3946)
+        DeviceStatus d;
+        LowLatch l;
+        auto at = [&](int pct, int threshold = 20, bool tiers = true) { d.percent = pct; return EvaluateLow(d, threshold, l, tiers); };
+        assert(at(50) == LowAlert::None);
+        assert(at(20) == LowAlert::Low);
+        assert(at(19) == LowAlert::None);
+        assert(at(10) == LowAlert::Critical);
+        assert(at(9) == LowAlert::None);
+        assert(at(5) == LowAlert::Emergency);
+        assert(at(4) == LowAlert::None);
+        assert(at(31) == LowAlert::None);   // recovered past threshold + 10: re-armed
+        assert(at(3) == LowAlert::Emergency);  // a drop straight to 3% says the most urgent thing once
+        assert(at(10) == LowAlert::None && at(20) == LowAlert::None);
+        l = {};
+        assert(at(10, 10) == LowAlert::Low);   // threshold 10: no separate critical step
+        assert(at(5, 10) == LowAlert::Emergency);
+        l = {};
+        assert(at(5, 20, false) == LowAlert::Low && at(4, 20, false) == LowAlert::None);  // tiers off
+        l = {};
+        d.charging = true;
+        assert(at(5) == LowAlert::None);
+        d.charging = false;
+        d.asleep = true;
+        assert(at(5) == LowAlert::None);
+        d.asleep = false;
+        assert(at(5, kDisabled) == LowAlert::None);
+    }
+    {   // "Fully charged" (PR #3946)
+        DeviceStatus d;
+        d.charging = true;
+        bool warned = false;
+        d.percent = 100;
+        assert(!ShouldNotifyCharged(d, -1, warned) && warned);   // already full when first seen
+        d.charging = false; d.percent = 99;
+        assert(!ShouldNotifyCharged(d, 100, warned) && !warned);  // unplugged: re-armed
+        d.charging = true; d.percent = 98;
+        assert(!ShouldNotifyCharged(d, 99, warned));
+        d.percent = 100;
+        assert(ShouldNotifyCharged(d, 98, warned));
+        assert(!ShouldNotifyCharged(d, 100, warned));             // once per charge
+        d.charging = false; d.percent = 95;
+        ShouldNotifyCharged(d, 100, warned);
+        d.charging = true; d.full = true; d.percent = 96;
+        assert(ShouldNotifyCharged(d, 95, warned));               // the device's own full flag counts
+        d.full = false; d.charging = false; d.percent = 90;
+        ShouldNotifyCharged(d, 96, warned);
+        d.charging = true; d.percent = 100; d.asleep = true;
+        assert(!ShouldNotifyCharged(d, 99, warned));              // stale reading
     }
 
     std::puts("Smart Battery Alerts policy tests passed");

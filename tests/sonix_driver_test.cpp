@@ -3,9 +3,10 @@
 #include <cassert>
 #include <cstdio>
 #include <deque>
+#include <map>
 
 static std::deque<std::vector<BYTE>> replies;
-static int opens, writes;
+static int opens, writes, infoWrites;
 static bool openOk = true, writeOk = true;
 bool HidDev::Open(const HidColl& c) { ++opens; c_ = c; return openOk; }
 void HidDev::Close() {}
@@ -13,12 +14,19 @@ void HidDev::Flush() {}
 bool HidDev::Write(const std::vector<BYTE>& request, int ms) {
     std::vector<BYTE> expected(33, 0);
     expected[1] = 0x20; expected[2] = 1; expected[32] = 0x21;
-    assert(request == expected && ms == 500);
+    if (request != expected) {  // AJAZZ GET_DEVICE_INFO (issue #2854): addr 0, then addr 24 as the last packet
+        expected = std::vector<BYTE>(33, 0);
+        expected[1] = 0xAA; expected[2] = 0x10; expected[3] = 24;
+        if (infoWrites % 2) { expected[4] = 24; expected[7] = 1; }
+        assert(request == expected);
+        ++infoWrites;
+    }
+    assert(ms == 500);
     ++writes;
     return writeOk;
 }
 int HidDev::Read(std::vector<BYTE>& reply, int ms) {
-    assert(ms > 0 && ms <= 500);
+    assert(ms > 0 && ms <= 2000);  // 2000: the Lofree LF2-v1 wait
     if (replies.empty()) return -1;
     reply = replies.front(); replies.pop_front();
     return reply.empty() ? -1 : static_cast<int>(reply.size());
@@ -34,7 +42,7 @@ static HidColl Collection(USHORT vid = 0x342D, USHORT pid = 0xE479, int iface = 
     return c;
 }
 static PollContext Poll(HidColl collection, std::deque<std::vector<BYTE>> input) {
-    opens = writes = 0; replies = input;
+    opens = writes = infoWrites = 0; replies = input;
     PollContext ctx; ctx.colls = {collection}; PollSonix(ctx); return ctx;
 }
 // VALKYRIE VK 75 on its USB-C cable: MI_02 exposes only FF13:0001 (64-byte in/out/feature).
@@ -47,7 +55,7 @@ static HidColl Cable() {
     return c;
 }
 static PollContext PollMany(std::vector<HidColl> colls, std::deque<std::vector<BYTE>> input) {
-    opens = writes = 0; replies = input;
+    opens = writes = infoWrites = 0; replies = input;
     PollContext ctx; ctx.colls = colls; PollSonix(ctx); return ctx;
 }
 int main() {
@@ -67,7 +75,6 @@ int main() {
         {0x342D, 0xE51A},
         {0x342D, 0xE487},
         {0x342D, 0xE537},
-        {0x388D, 0x0002},
         {0x19F5, 0x3245},
         {0x362D, 0xD028},
         {0x362D, 0xD030},
@@ -131,7 +138,79 @@ int main() {
     assert(Poll(Collection(), {}).out.empty() && writes == 0);
     openOk = true; writeOk = false;
     assert(Poll(Collection(), {}).out.empty() && writes == 2);
-
+    // AJAZZ AK820 Max Plus on 0C45:FEFE (issue #2854): 20 01 echoes level 0, GET_DEVICE_INFO has the level.
+    auto info = [](BYTE addr, BYTE mode, BYTE level, BYTE charge) {
+        std::vector<BYTE> r(32, 0);
+        r[0] = 0x55; r[1] = 0x10; r[2] = 24; r[3] = addr;
+        if (addr == 0) { r[8 + 16] = mode; r[8 + 17] = level; r[8 + 18] = charge; }
+        return r;
+    };
+    writeOk = true;
+    auto ak820 = Collection(0x0C45, 0xFEFE, 3);
+    auto capture = info(0, 2, 0x63, 0);  // the reporter's first reply
+    const BYTE head[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x92, 0x45, 0x0C, 0x44, 0x80, 0x49, 0x01};
+    std::copy(head, head + sizeof head, capture.begin() + 3);
+    auto ctx = Poll(ak820, {{0x20, 1, 0, 0}, capture, info(24, 0, 0, 0)});
+    assert(ctx.out.size() == 1 && ctx.out[0].connected && ctx.out[0].percent == 99 && !ctx.out[0].charging);
+    assert(writes == 3 && infoWrites == 2);
+    ctx = Poll(Collection(0x0C45, 0xFDFD, 3), {{0x20, 1, 0, 0}, info(0, 2, 40, 1), info(24, 0, 0, 0)});
+    assert(ctx.out.size() == 1 && ctx.out[0].percent == 40 && ctx.out[0].charging);
+    // No reply to 20 01 at all: GET_DEVICE_INFO is still tried.
+    ctx = Poll(ak820, {{}, {}, info(0, 2, 55, 0), info(24, 0, 0, 0)});
+    assert(ctx.out.size() == 1 && ctx.out[0].percent == 55 && writes == 4);
+    // Replies with the wrong address or command are skipped.
+    auto wrongAddr = info(0, 2, 70, 0); wrongAddr[3] = 8;
+    auto wrongCmd = info(0, 2, 70, 0); wrongCmd[1] = 0x11;
+    ctx = Poll(ak820, {{0x20, 1, 0, 0}, wrongAddr, wrongCmd, info(0, 2, 66, 0), info(24, 0, 0, 0)});
+    assert(ctx.out.size() == 1 && ctx.out[0].percent == 66);
+    // Implausible or missing info keeps the 20 01 result (off), or drops a silent dongle.
+    for (auto bad : {info(0, 4, 50, 0), info(0, 2, 0, 0), info(0, 2, 101, 0)}) {
+        ctx = Poll(ak820, {{0x20, 1, 0, 0}, bad, info(24, 0, 0, 0)});
+        assert(ctx.out.size() == 1 && !ctx.out[0].connected && !ctx.out[0].charging);
+    }
+    ctx = Poll(ak820, {{0x20, 1, 0, 0}});
+    assert(ctx.out.size() == 1 && !ctx.out[0].connected && infoWrites == 1);
+    assert(Poll(ak820, {}).out.empty());
+    // A level from 20 01 is used as is; other dongles never get the AJAZZ request.
+    assert(Poll(ak820, {{0x20, 1, 0, 73}}).out[0].percent == 73 && infoWrites == 0);
+    ctx = Poll(Collection(0x05AC, 0x024F, 3), {{0x20, 1, 0, 0}});
+    assert(ctx.out.size() == 1 && !ctx.out[0].connected && infoWrites == 0 && writes == 1);
+    // Lofree Flow 2 (388D:0002): LF2-v1 replies only, and only with the receiver's interface-0 collection.
+    auto flowVia = Collection(0x388D, 0x0002, 2);
+    HidColl flowRx; flowRx.vid = 0x388D; flowRx.pid = 0x0002; flowRx.iface = 0; flowRx.path = L"rx";
+    flowRx.caps.UsagePage = 0x0001; flowRx.caps.Usage = 0;
+    flowRx.caps.InputReportByteLength = flowRx.caps.OutputReportByteLength = 64;
+    flowVia.path = L"via";
+    auto lf2 = [](BYTE level, BYTE status) {
+        std::vector<BYTE> r(32, 0);
+        r[0] = 0x20; r[1] = 1; r[3] = level; r[4] = status; r[5] = 'L'; r[6] = 'F'; r[7] = '2'; r[8] = 1;
+        unsigned sum = 0;
+        for (int i = 0; i < 31; i++) sum += r[i];
+        r[31] = (BYTE)sum;
+        return r;
+    };
+    auto pollFlow = [&](std::deque<std::vector<BYTE>> input, bool withReceiver = true) {
+        openOk = writeOk = true;
+        opens = writes = 0; replies = input;
+        PollContext ctx; ctx.colls = {flowVia};
+        if (withReceiver) ctx.colls.push_back(flowRx);
+        PollSonix(ctx);
+        return ctx;
+    };
+    auto flow = pollFlow({lf2(0, 1)});  // 0% is a real LF2-v1 reading
+    assert(flow.out.size() == 1 && flow.out[0].percent == 0 && flow.out[0].name == L"Lofree Flow 2");
+    flow = pollFlow({lf2(64, 1)});
+    assert(flow.out.size() == 1 && flow.out[0].percent == 64 && flow.out[0].key == L"sonix:388D:0002");
+    flow = pollFlow({lf2(0xFF, 0)});  // no reading yet: shown without a level
+    assert(flow.out.size() == 1 && flow.out[0].percent == -1);
+    auto badSum = lf2(50, 1); badSum[31] ^= 1;
+    assert(pollFlow({badSum}).out.empty());
+    assert(pollFlow({lf2(50, 1)}, false).out.empty() && opens == 0);  // cable: not the receiver
+    // Stock firmware echoes the request without the LF2 signature: never a level, and not asked again.
+    assert(pollFlow({{0x20, 1, 0, 73}}).out.empty() && writes == 1);
+    assert(pollFlow({lf2(50, 1)}).out.empty() && opens == 0);
+    pollFlow({}, false);  // receiver unplugged: the next one is asked again
+    assert(pollFlow({lf2(50, 1)}).out.size() == 1);
     // VALKYRIE VK 75 plugged in over the USB-C cable (captured 2026-11-24): the board enumerates as
     // "Valkyrie 75" and exposes only FF13:0001, which has no battery field. Report "charging" with no
     // level instead of leaving the unlinked dongle row to time out into "asleep".
@@ -164,5 +243,5 @@ int main() {
         // The real dongle tuple (MI_03, FF60:0061, 33/33) keeps working when the cable is out.
         assert(Poll(Collection(0x05AC, 0x024F, 3), {{0x20, 1, 0, 73}}).out.size() == 1);
     }
-    puts("SONiX driver tests passed (22 receiver IDs, RSQ and Galaxy100 interface filtering, VK 75 cable)");
+    puts("SONiX driver tests passed (21 receiver IDs, RSQ and Galaxy100 interface filtering, Lofree Flow 2 LF2-v1, AJAZZ GET_DEVICE_INFO, VK 75 cable)");
 }

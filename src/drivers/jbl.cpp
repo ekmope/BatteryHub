@@ -1,6 +1,6 @@
 // Quantum 350 (0ECB:206B): JBL QuantumENGINE 2.9.4 registers BatteryLevelProp (HIDV1 GET 49)
 // and HIDV1WirelessConnectionStateProp (GET 68) for Q350TV1. Each returns one payload byte.
-// The Windows collection is documented in https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/259
+// The Windows collection is documented in upstream issue #259
 //
 // Quantum 610 Wireless (0ECB:205C, ID from JBL's QuantumUSBAudio.inf as listed in
 // https://github.com/sidmax7/QuantumEngine quantum-linux/crates/jbl-quantum/src/models.rs): the same HIDV1
@@ -11,7 +11,7 @@
 //
 // Quantum 360 Wireless (0ECB:2115, same ID source; dongle listed with the HIDV1 dongle models in
 // https://github.com/Tymon3310/jbl-quantum-linux/blob/main/docs/QUANTUM_LINEUP.md). Not HIDV3: its
-// Windows dump in https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/183 has no FF12
+// Windows dump in upstream issue #183 has no FF12
 // collection, only the 350's layout of a Generic Desktop usage 0 collection (interface 5, 64-byte
 // feature = the 63-byte HIDV1 reports) next to a telephony one. Same read-only GET 68 / GET 49.
 //
@@ -80,6 +80,11 @@ constexpr Hidv1Model kHidv1Models[] = {
     { 0x205C, 5, 0, L"JBL Quantum 610 Wireless" },
     { 0x2115, 5, 0x0001, L"JBL Quantum 360 Wireless" },
     { 0x2069, 5, 0, L"JBL Quantum 810 Wireless" },  // its interface 5 collection is FF13:0001
+    { 0x2088, 5, 0, L"JBL Quantum 910 Wireless" },  // FF13:0001 on interface 5, tested in issue #4222
+    // Quantum 800 (203E): QuantumENGINE's Q800 HIDV1 uses the same GET 68 / GET 49 on interface 5, FF00:0001
+    // (read on hardware by a user). No charging state.
+    { 0x203E, 5, 0, L"JBL Quantum 800" },
+    { 0x203C, 5, 0, L"JBL Quantum 600 Wireless" },
 };
 
 void PollHidv1(PollContext& ctx) {
@@ -91,8 +96,15 @@ void PollHidv1(PollContext& ctx) {
              })) {
             HidDev d;
             BYTE linked = 0, percent = 0;
-            if (!d.OpenReadOnly(*c) || !d.GetFeatureByte(0x68, linked) || linked != 1 ||
-                !d.GetFeatureByte(0x49, percent) || percent > 100) continue;
+            // The Quantum 800 declares 64-byte feature reports: fall back to a full-length GET.
+            auto get = [&d](BYTE id, BYTE& v) {
+                if (d.GetFeatureByte(id, v)) return true;
+                std::vector<BYTE> r;
+                if (!d.GetFeature(id, r) || r.size() < 2 || r[0] != id) return false;
+                v = r[1];
+                return true;
+            };
+            if (!d.OpenReadOnly(*c) || !get(0x68, linked) || linked != 1 || !get(0x49, percent) || percent > 100) continue;
             DeviceStatus s;
             s.key = L"jbl:" + Hex4(m.pid);
             s.name = m.name;

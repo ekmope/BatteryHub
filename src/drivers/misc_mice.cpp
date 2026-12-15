@@ -1,5 +1,6 @@
 // Smaller mouse brands, each with a community-documented battery protocol:
-//  * Motospeed X6 (Realtek VID 0BDA, receivers FFE0 / FFF2, interface 4): output report B5 [06],
+//  * Motospeed X6 and Realtek-ODM receivers (VID 0BDA, FFE0 / FFE1 / FFE5 / FFF2, interface 4):
+//    output report B5 [06],
 //    reply report B4, byte 20 = level (+128 while charging). The cable (FFF1) reports no battery.
 //    From github.com/Jacobz888/LGSTrayBattery-MotospeedX6.
 //  * Xenta receivers (Delux M900 Pro, Attack Shark X6 / R1 / X11 / X3 Max / V3 Pro / V6; VID 1D57): the receiver
@@ -7,6 +8,8 @@
 //    state 2 = full, 3 = charging (percent frozen). From github.com/AeonArcHQ/omarchy-delux-m900.
 //    The Attack Shark V6 (model 24) sends 41 instead of 40 in byte 2 ("03 24 41 01 64" on battery at
 //    100%, read from a 1D57:FA60 receiver), so both values are accepted.
+//    The "2.4G 8K HS Receiver" variant of FA65 sends the same frames on FF00:0001 instead of 000A
+//    ("03 08 40 01 41" = 65% on battery, read from an Attack Shark X8 Pro, model 08).
 //    The collection is push-only (no output or feature report), so it is opened read-only, as BatteryTray
 //    and attackshark-battery-windows do: a read/write open fails while a vendor app holds it without
 //    sharing write access. `--dump` also prints the raw frames it sends, to add models such as the
@@ -15,7 +18,9 @@
 //    command 10 (device info, answered by the receiver): reply [10][00 = ok]..., [4..7] model id,
 //    [12] charging, [13] percent, [14] mouse connected (receiver), [31] = sum([4..30]).
 //    From github.com/Rockeyxx/aj179-linux (docs/PROTOCOL.md).
-//  * AJAZZ AJ-series mice on the SONiX vendor id 3151 (AJ159 PRO / APEX and siblings). The dongle
+//  * AJAZZ AJ-series mice on the SONiX vendor id 3151 (AJ159 PRO / APEX and siblings), for receivers that
+//    are not in the Rongyuan list: the Rongyuan driver runs first and reads 3151:5007 (the AJ159 APEX 8K
+//    dock) and the other receivers it knows, with the mouse model from its device id. The dongle
 //    exposes a 65-byte feature collection on usage page FFFF / usage 02. A SET_FEATURE status poll
 //    (report 0x00, opcode 0xF7, zero payload) brings the 2.4 GHz telemetry link up; ~30 ms later
 //    GET_FEATURE report 0x05 carries the charge in byte 3 (0..100). A frame with a non-zero byte 1
@@ -28,6 +33,8 @@
 //    skipped. The two sources disagree on request byte 3: werquess sends the low byte of sum(bytes 4..63)
 //    (2E) and nico2525nn sends 0B with 01 01 in bytes 5..6, so both variants are tried.
 //    From github.com/werquess/ajazz-aj139-macos (PROTOCOL.md) and github.com/nico2525nn/AjazzAJ139V2.
+//    The AJ139 V3 MC dongle A8A5:2266 (Discord request, hardware untested) lists the same FF01:0010
+//    collection with 65-byte input and output reports, so it gets the same read-only query.
 //  * Incott G23 V2 / G24 on the PixArt vendor id 093A (522C = 2.4 GHz dongle, 622C = USB cable), vendor
 //    collection FF05:0001. Read-only status query: SET_FEATURE report 09 [09][89][00 x7], then
 //    GET_FEATURE report 09 until [09][89][battery][dpi/rate]...; battery bit 7 = charging, low 7 bits =
@@ -88,7 +95,7 @@ bool ReadUntil(HidDev& d, std::vector<BYTE>& r, int timeoutMs, Match match) {
 }
 
 void PollMotospeed(PollContext& ctx) {
-    for (USHORT pid : { (USHORT)0xFFE0, (USHORT)0xFFF2, (USHORT)0xFFF1 }) {
+    for (USHORT pid : { (USHORT)0xFFE0, (USHORT)0xFFE1, (USHORT)0xFFE5, (USHORT)0xFFF2, (USHORT)0xFFF1 }) {
         if (ctx.IsClaimed(0x0BDA, pid)) continue;
         for (const HidColl* c : ctx.Find(0x0BDA, pid, [](const HidColl& c) { return c.iface == 4 && c.outLen() >= 21; })) {
             DeviceStatus s;
@@ -135,10 +142,21 @@ const XentaModel kXentaModels[] = {
     { 0x30, L"Delux M900 Pro", false },
     { 0x50, L"Delux M900 Pro", false },
     { 0x55, L"Attack Shark X11", false },
+    // X11 SE / Pro and the X8 family: model codes from BatteryTray's Xenta table (src/providers/xenta.rs).
+    { 0x07, L"Attack Shark X11 SE", false },
+    { 0xBE, L"Attack Shark X11 Pro", false },
+    { 0x02, L"Attack Shark X8 SE", false },
+    { 0x06, L"Attack Shark X8 Plus", false },
+    { 0x08, L"Attack Shark X8 Pro", false },
     { 0x4E, L"Attack Shark X3 Max", false },
     { 0xE5, L"Attack Shark V3 Pro", false },
     { 0x24, L"Attack Shark V6", false },
+    { 0x08, L"Attack Shark X8 Pro", false },
+    { 0x47, L"IO Nova SE", false },  // "03 47 40 01 64" on 1D57:FA60, from issue #3350
     { 0x10, L"Attack Shark X6 / R1", true },  // level reported in tens (0-10)
+    { 0xB3, L"Press Play Atlas", true }, // level reported in tens (0-10)
+    // IO Nova SE: 03 47 40 01 64 on its dongle, the same frames on its own cable 1D57:2015 (USB captures).
+    { 0x47, L"IO Nova SE", false },
 };
 
 struct XentaListener {
@@ -154,12 +172,17 @@ struct XentaListener {
 };
 std::map<std::wstring, XentaListener> g_xenta;  // by collection path
 
+bool IsXentaStatus(const HidColl& c) {
+    return xenta_protocol::IsStatusCollection(c.pid, c.page(), c.usage(), c.inLen(), c.outLen());
+}
+
 void PollXenta(PollContext& ctx) {
-    const USHORT pids[] = { 0xFA60, 0xFA61, 0xFA65, 0xFA55, 0x2155 };
+    // 2015: the IO Nova SE on its USB cable, which sends the receiver's frames itself (interface 2, 000A).
+    const USHORT pids[] = { 0xFA60, 0xFA61, 0xFA65, 0xFA55, 0x2155, 0x2015 };
     std::set<std::wstring> present;
     for (USHORT pid : pids) {
         if (ctx.IsClaimed(0x1D57, pid)) continue;
-        for (const HidColl* c : ctx.Find(0x1D57, pid, [](const HidColl& c) { return c.page() == 0x000A && c.inLen() >= 5; })) {
+        for (const HidColl* c : ctx.Find(0x1D57, pid, IsXentaStatus)) {
             present.insert(c->path);
             XentaListener& l = g_xenta[c->path];
             bool fresh = !l.dev;
@@ -207,7 +230,7 @@ void PollXenta(PollContext& ctx) {
                 GetTickCount64() - l.ardorConfirmedAt <= 45000;
             if (l.last.empty()) continue;
             if (!ardorActive && GetTickCount64() - l.lastFrameAt > 15000) continue;  // other Xenta / stale
-            bool cable = pid == 0xFA55 || pid == 0x2155;
+            bool cable = pid == 0xFA55 || pid == 0x2155 || pid == 0x2015;
             xenta_protocol::BatteryReport frame;
             if (!xenta_protocol::ParseBatteryReport(l.last, frame)) continue;
             BYTE code = frame.model, st = frame.state, level = frame.level;
@@ -242,6 +265,7 @@ void PollXenta(PollContext& ctx) {
             } else if (cable || st == 0x02 || st == 0x03) {
                 s.charging = true;  // the level is frozen on external power
                 if (st == 0x02 && !cable) s.percent = 100;
+                if (pid == 0x2015 && level >= 1 && level <= 100) s.percent = level;  // sent by the mouse itself
             } else if (agreed) {
                 if (model && model->tens) {
                     if (level >= 1 && level <= 10) s.percent = level * 10;
@@ -324,8 +348,8 @@ void PollAjazzAjSeries(PollContext& ctx) {
 }
 
 void PollAjazzAj139(PollContext& ctx) {
-    for (USHORT vendor : { (USHORT)0xA8A5, (USHORT)0xA8A4 }) {
-        const USHORT pid = 0x2255;
+    const std::pair<USHORT, USHORT> ids[] = { { 0xA8A5, 0x2255 }, { 0xA8A4, 0x2255 }, { 0xA8A5, 0x2266 } };
+    for (auto [vendor, pid] : ids) {
         if (ctx.IsClaimed(vendor, pid)) continue;
         for (const HidColl* c : ctx.Find(vendor, pid, [](const HidColl& c) {
                  return c.page() == 0xFF01 && c.usage() == 0x0010 && c.outLen() >= 65 && c.inLen() >= 65;
@@ -635,7 +659,7 @@ void PollDeluxM800(PollContext& ctx) {
 std::wstring DumpXentaFrames() {
     std::wstring out;
     for (const HidColl& c : EnumHid()) {
-        if (c.vid != 0x1D57 || c.page() != 0x000A || c.inLen() < 5) continue;
+        if (c.vid != 0x1D57 || !IsXentaStatus(c)) continue;
         wchar_t head[64];
         swprintf(head, 64, L"\nXenta %04X:%04X status frames (6 s):\n", c.vid, c.pid);
         out += head;

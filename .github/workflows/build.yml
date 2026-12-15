@@ -25,7 +25,7 @@ jobs:
       - name: Select version and update channel
         shell: pwsh
         run: |
-          $version = '1.1.2'
+          $version = '1.2.0'
           $channel = 'dev'
           if ($env:GITHUB_REF -like 'refs/tags/v*') {
             $version = $env:GITHUB_REF_NAME.Substring(1)

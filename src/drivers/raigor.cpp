@@ -1,6 +1,6 @@
 // Fantech Raigor III, Raigor II WG10 and other cheap 2.4 GHz Mouse devices on the reused Sharkoon
 // 1EA7:0066 / 0064 dongle. Owners of both Raigor models reported the same FFB5:0001 collection
-// and ids in krisgfx9/Wireless-Device-Battery-Monitor issues #2891, #411 and #1312.
+// and ids in upstream issues #2891, #411 and #1312.
 // Battery lives in the vendor collection FFB5:0001, report id B5, 8-byte in/out reports:
 //   output [B5 05 00 00 00 00 00 00] -> the dongle streams its 256-byte status page as 64 frames
 //          [B5 05 addr 04 d0 d1 d2 d3], addr = 00, 04, ... FC; chunk 94 holds [id3, state, %].
@@ -9,13 +9,20 @@
 // mouse keeps its last value (graceSec). This firmware does not report charging at all.
 // Protocol: github.com/tuttizpro218/t20-battery (docs/PROTOCOL.md), verified live on a Fantech
 // Raigor III dongle 1EA7:0066 (chunk 94 = 35 09 40 38 -> 64%).
+// 32C2:0064 and 32C2:0066 (device requests, untested): other "2.4G Mouse" dongles with the same
+// FFB5:0001 8/8 collection, so the same query is sent; only replies of the exact frame shape are accepted.
 #include "drivers.h"
+#include "family_readers.h"
 
 #include <algorithm>
 
 namespace {
 
 constexpr USHORT kVid = 0x1EA7;
+bool IsDongle(USHORT vid, USHORT pid) {
+    return (vid == kVid && (pid == 0x0066 || pid == 0x0064)) ||
+           (vid == 0x32C2 && (pid == 0x0064 || pid == 0x0066));
+}
 
 bool QueryBattery(HidDev &d, int &pct)
 {
@@ -44,10 +51,12 @@ bool QueryBattery(HidDev &d, int &pct)
 
 }  // namespace
 
+bool RaigorQueryBattery(HidDev &device, int &percent) { return QueryBattery(device, percent); }
+
 void PollRaigor(PollContext &ctx)
 {
-    for (auto [vid, pid] : ctx.Products(kVid)) {
-        if (pid != 0x0066 && pid != 0x0064) continue;
+    for (USHORT vendor : { kVid, (USHORT)0x32C2 }) for (auto [vid, pid] : ctx.Products(vendor)) {
+        if (!IsDongle(vid, pid)) continue;
         for (const HidColl *c : ctx.Find(vid, pid, [](const HidColl &c) {
                  return c.page() == 0xFFB5 && c.usage() == 0x0001 && c.inLen() == 8 && c.outLen() == 8;
              })) {

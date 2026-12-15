@@ -141,5 +141,11 @@ int main() {
     pairedRealtek[2] = 0x53 ^ 0xFF;
     pairedRealtek[3] = 0x52 ^ 0xFF;
     assert(Poll(0x5253, 0x1020, { { 0x12, pairedRealtek } }).out.size() == 1);
+
+    // A receiver that answers only on the short report 11 is read there.
+    auto shortFrame = l7UltraPlus;
+    shortFrame[0] = 0x11;
+    auto shortOnly = Poll(0x5253, 0x1020, { { 0x11, shortFrame } });
+    assert(shortOnly.out.size() == 1 && shortOnly.out.front().percent == 81);
     puts("MCHOSE feature-report driver tests passed");
 }

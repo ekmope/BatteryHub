@@ -20,6 +20,9 @@
 // Redragon ids from github.com/EliottV17/redragon-battery-omarchy and github.com/pingpingjinping/g49-web-control.
 // The older dual-mode M913 on the Areson 25A7:FA07 / FA08 receiver is handled by areson.cpp.
 #include "drivers.h"
+#include "family_readers.h"
+#include "kysona_hide.h"
+#include "kysona_not_compx.h"
 #include "pulsar_models.h"
 
 #include <algorithm>
@@ -54,7 +57,29 @@ bool IsVxeR1(USHORT vid, USHORT pid) {
     return false;
 }
 
+// 3554:FB40 is shared by BY keyboards and IO by Red Square's Aurora Pro / Ergo Pro
+// mouse receivers. Their device requests (#3193, #3330, #3531) show 17-byte FF02
+// reports and an 8-byte FF04 feature collection; the BY keyboard protocol uses
+// >=20-byte FF02 reports. Keep this exception narrow to avoid waking keyboards.
+// Aurora Pro detection confirmed on hardware, but battery percentage calibration differs
+// from the vendor application in one report (40% versus 27%). Ergo Pro is untested.
+bool IsIoMouseFb40(const PollContext& ctx) {
+    bool mouse = !ctx.Find(0x3554, 0xFB40, [](const HidColl& c) {
+        return c.iface == 1 && c.page() == 0xFF02 && c.usage() == 0x0002 &&
+               c.inLen() == 17 && c.outLen() == 17;
+    }).empty();
+    bool feature = !ctx.Find(0x3554, 0xFB40, [](const HidColl& c) {
+        return c.iface == 1 && c.page() == 0xFF04 && c.usage() == 0x0002 &&
+               c.featLen() == 8 && c.inLen() == 0 && c.outLen() == 0;
+    }).empty();
+    return mouse && feature;
+}
+
+// Attack Shark R11 Ultra (PR #3297): receiver 3554:FB44 and cable 3554:FB43, same protocol; one entry.
+bool IsR11Ultra(USHORT vid, USHORT pid) { return vid == 0x3554 && (pid == 0xFB43 || pid == 0xFB44); }
+
 std::pair<USHORT, USHORT> KeyIds(USHORT vid, USHORT pid) {
+    if (IsR11Ultra(vid, pid)) return { 0x3554, 0xFB44 };
     for (const auto& l : kR1Links)
         if ((vid == l.rxVid && pid == l.rxPid) || (vid == l.txVid && pid == l.txPid)) return { l.rxVid, l.rxPid };
     return { vid, pid };
@@ -77,7 +102,8 @@ bool IsCable(USHORT vid, USHORT pid) {
     // (pid lists in bbb.pulsar.gg/cMouse/cfg.json; 3510 = X2N CrazyLight verified).
     bool pulsar_cable = vid == 0x3710 && (pid >> 12) != 5;
     return (vid == 0x33E4 && GWolvesIsCable(pid)) || hecate_cable || pulsar_cable ||
-           (vid == 0x3554 && pid == 0xF55E) || IsVxeCable(vid, pid);
+           (vid == 0x3554 && (pid == 0xF55E || pid == 0xFB43)) ||
+           (vid == 0x373B && pid == 0x103F) || IsVxeCable(vid, pid);  // 373B:103F = VXE Mad R USB cable
 }
 
 BYTE Checksum(const BYTE* b) {
@@ -105,13 +131,15 @@ bool Query(HidDev& d, BYTE cmd, std::vector<BYTE>& r) {
 std::wstring CleanName(std::wstring n, USHORT vid, USHORT pid) {
     if (vid == 0x33E4) return GWolvesModelName(pid);
     if (IsRedragon(vid, pid)) return L"Redragon wireless mouse";  // shared by several models
-    if (IsVxeR1(vid, pid)) return L"VXE Dragonfly R1";  // the receivers call themselves "VXE NordicMouse 1K Dongle" etc.
+    if (IsVxeR1(vid, pid)) return L"VXE Dragonfly R1";
+    if (IsR11Ultra(vid, pid)) return L"Attack Shark R11 Ultra";  // the receivers call themselves "VXE NordicMouse 1K Dongle" etc.
     for (const wchar_t* suffix : { L" Dongle", L" Receiver", L" 2.4G", L" Wireless Receiver" }) {
         size_t l = wcslen(suffix);
         if (n.size() > l && n.compare(n.size() - l, l, suffix) == 0) n = n.substr(0, n.size() - l);
     }
     if (vid == 0x3770) return L"Hitscan Hyperlight";  // the receiver only calls itself "Hitscan USB Receiver"
     if (vid == 0x35BB) return L"HECATE mouse";
+    if (vid == 0x379A) return pid == 0x3328 ? L"HATOR Quasar 3 PRO" : pid == 0x0CEC ? L"HATOR Quasar 3 Ultra" : L"HATOR Quasar 3 Ultima";
     if (n.empty()) n = vid == 0x373B ? L"ATK wireless mouse" : L"Wireless mouse";
     return n;
 }
@@ -135,19 +163,23 @@ std::wstring PulsarModel(HidDev& d, USHORT pid, bool awake) {
 
 }  // namespace
 
+bool KysonaQuery(HidDev& device, BYTE command, std::vector<BYTE>& reply) { return Query(device, command, reply); }
+
 void PollKysona(PollContext& ctx) {
     std::vector<std::wstring> seenNames;
-    for (USHORT vendor : { (USHORT)0x3554, (USHORT)0x373B, (USHORT)0x3770, (USHORT)0x33E4, (USHORT)0x3710, (USHORT)0x35BB }) {
+    KysonaEntries live, off;  // off: answered "not connected" this poll (PR #145, see kysona_hide.h)
+    static KysonaEntries lastLive;
+    for (USHORT vendor : { (USHORT)0x3554, (USHORT)0x373B, (USHORT)0x3770, (USHORT)0x33E4, (USHORT)0x3710, (USHORT)0x35BB, (USHORT)0x379A }) {
         for (auto [vid, pid] : ctx.Products(vendor)) {
-            // ATK N9 Pro / N9 Ultra headsets speak a serial protocol (atk_serial.cpp) and the ATK 8K Nano
-            // dongle 1178 a Holtek feature-report protocol (atk_bitmouse.cpp); never send them mouse frames,
-            // even when they stay unclaimed (ATK app holding the port, mouse asleep).
-            if (vid == 0x373B && (pid == 0x11CA || pid == 0x11CB || pid == 0x1203 || pid == 0x1204 || pid == 0x1178)) continue;
-            // 3554:FA09 / FB40 are the "BY" keyboard receivers (AULA, MCHOSE, also used by the Redragon
-            // K673) that aula.cpp handles. Their FF02:0002 collection passes the size check below, so a
-            // keyboard aula.cpp could not read got two mouse frames every poll, which kept a K673 from
-            // going to sleep (issue #191). Never send them mouse frames.
-            if (vid == 0x3554 && (pid == 0xFA09 || pid == 0xFB40)) continue;
+            // HATOR (379A): only the Quasar 3 PRO / Ultra / Ultima receivers speak this protocol; the other 379A ids are Rongyuan receivers and keyboards.
+            if (vid == 0x379A && pid != 0x3328 && pid != 0x0CEC && pid != 0x3319) continue;
+            // The ATK serial headsets and the 8K Nano dongle are in kysona_not_compx.h with every other
+            // product its vendor software assigns to another protocol; none of them ever gets mouse frames.
+            if (kysona::IsNotCompx(vid, pid)) continue;
+            // 3554:FA09 is a BY keyboard receiver; FB40 is shared by BY keyboards and IO mice.
+            // Keep both keyboard layouts excluded (issue #191). Probe FB40 only when it has
+            // the distinct 17-byte IO receiver layout recorded in device requests.
+            if (vid == 0x3554 && (pid == 0xFA09 || (pid == 0xFB40 && !IsIoMouseFb40(ctx)))) continue;
             // Same for HECATE headsets (G2 Wireless 7.1, issue #1358): mouse frames only go to HECATE mouse ids.
             if (vid == 0x35BB && !IsHecateMouse(pid)) continue;
             // Kysona exposes a dedicated 17-byte collection; ATK / VXE receivers put report 08 in a
@@ -180,18 +212,23 @@ void PollKysona(PollContext& ctx) {
                     s.asleep = true;  // the receiver says online but the mouse did not answer: keep the last value
                 }
                 if (!answered) continue;
-                if (!s.connected) {
-                    ctx.Claim(vid, pid);
-                    break;
-                }
                 auto [keyVid, keyPid] = KeyIds(vid, pid);
                 s.key = L"kysona:" + Hex4(keyVid) + L":" + Hex4(keyPid);
                 if (vid == 0x3710) s.name = PulsarModel(d, pid, battery);
                 if (s.name.empty()) s.name = CleanName(HidProduct(*c), vid, pid);
                 s.kind = KindFromCollections(ctx.colls, vid, pid);
-                if (s.kind == DeviceKind::Other) s.kind = DeviceKind::Mouse;
+                // IO 8K receivers also emulate a keyboard for control keys.
+                if (vid == 0x3554 && pid == 0xFB40) s.kind = DeviceKind::Mouse;
+                else if (s.kind == DeviceKind::Other) s.kind = DeviceKind::Mouse;
                 s.via = IsCable(vid, pid) ? L"USB cable" : L"2.4 GHz receiver";
                 s.graceSec = 1800;
+                // The dongle also says "not connected" while the mouse sleeps. Report nothing, so the
+                // tray keeps the last value dimmed for graceSec instead of hiding the mouse.
+                if (!s.connected) {
+                    ctx.Claim(vid, pid);
+                    off[s.key] = s;
+                    break;  // the other collections of this receiver would say the same
+                }
                 // A mouse plugged in for charging can show up twice (cable + dongle); keep one.
                 bool dup = false;
                 for (auto& n : seenNames) dup |= n == s.name;
@@ -202,9 +239,11 @@ void PollKysona(PollContext& ctx) {
                 } else {
                     seenNames.push_back(s.name);
                     ctx.Add(s, vid, pid);
+                    live[s.key] = s;
                 }
                 break;
             }
         }
     }
+    HideSilentKysona(live, off, lastLive, ctx.out);
 }
