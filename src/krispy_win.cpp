@@ -165,7 +165,7 @@ bool Window::Open(HWND owner, const std::wstring& name, float w, float h, bool a
     style = g_style, dark = kui::AppsDark(), title = name, app_ = app;
     owner_ = owner && IsWindowVisible(owner) ? owner : nullptr;
     if (!pixel()) bannerH_ = 0;
-    banner_.w = w, banner_.h = bannerH_, banner_.r = 0, banner_.xmas = style == kui::kXmas;
+    banner_.w = w, banner_.h = bannerH_, banner_.r = 0;
     y0 = bar + bannerH_;
     W = w, H = h + bannerH_;
     POINT p{};
@@ -244,7 +244,6 @@ void Window::Restyle() {
     const float had = bannerH_;
     style = g_style, dark = kui::AppsDark();
     if (!pixel() && had > 0) bannerH_ = 0, H -= had, y0 = bar;
-    banner_.xmas = style == kui::kXmas;
     scenes_.clear();
     Fonts();
     if (H * k != 0 && wnd) SetWindowPos(wnd, nullptr, 0, 0, (int)std::lround(W * k), (int)std::lround(H * k), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -345,7 +344,6 @@ void Window::Chip(Canvas& c, const char* icon, float x, float y, Col ink, Col ba
 void Window::Scene(Canvas& c, int key, float x, float y, float scale, const gear::Cfg& cfg, std::function<void(Canvas&)> over, float show) {
     Moving& m = scenes_[key];
     m.cfg = cfg, m.x = x, m.y = y, m.scale = scale, m.over = std::move(over), m.show = show, m.seen = true;
-    m.cfg.xmas = style == kui::kXmas;
     if (show > 0) c.Clip(x, y, cfg.w * scale, show);
     gear::Draw(c, x, y, scale, m.cfg, m.state);
     if (show > 0) c.Unclip();

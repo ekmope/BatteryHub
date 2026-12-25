@@ -44,8 +44,6 @@
 #include "status_json.h"
 #include "refresh_policy.h"
 #include "memory_trim.h"
-#include "xmas_lights.h"
-#include "xmas_tree.h"
 #include "device_prefs.h"
 #include "icon_image.h"
 #include "offset_dialog.h"
@@ -300,7 +298,7 @@ std::map<std::wstring, alerts::LowLatch> g_alertLatches;  // survive transient r
 const wchar_t* g_menuShots = nullptr;  // test builds: save the menus as pictures instead of opening them
 float g_menuShotScale = 1;
 #endif
-int g_style = 0;  // kui::Style: Classic, Pixel or Christmas
+int g_style = 0;  // kui::Style: Classic or Pixel
 bool g_windowsIcons = true;  // Classic: devices as Windows' own symbols (the default), not our drawings
 bool g_alertIconAdded = false;  // short-lived tray icon for widget-mode notifications
 bool g_placeholder = false;
@@ -3126,7 +3124,7 @@ settings_window::Content LookPage() {
                                       T(L"On the bar of the MyDockFinder app, which gives Windows a Mac-like dock")));
     Row style;
     style.kind = Row::Segments;
-    const wchar_t* styles[] = { T(L"Classic"), T(L"Pixel"), T(L"Christmas") };
+    const wchar_t* styles[] = { T(L"Classic"), T(L"Pixel") };
     for (int i = 0; i < kui::kStyleCount; i++) style.options.push_back({ styles[i], g_style == i, [i] { SetStyle(i); } });
     Row icons;
     icons.kind = Row::Segments, icons.label = T(L"Device icons"), icons.enabled = g_style == kui::kClassic;
@@ -3399,9 +3397,6 @@ settings_window::Content GeneralPage() {
     Row language = PickRow(T(L"Language"), std::move(languages));
     if (choice.empty()) language.value = T(L"Automatic");
     c.right = { { T(L"Language"), { std::move(language), ButtonRow(T(L"Missing yours?"), { { T(L"Add your own language..."), [] { i18n::OpenUserFolder(); } } }) }, L"" } };
-    if (xmas_tree::InSeason())
-        c.right.push_back({ T(L"Until 10 January"), { SwitchRow(T(L"Christmas tree"), xmas_tree::Showing(), [] { xmas_tree::Command(xmas_tree::kMenuId); }),
-                                                    SwitchRow(T(L"String lights"), xmas_lights::Showing(), [] { xmas_tree::Command(xmas_tree::kLightsMenuId); }) }, L"" });
     return c;
 }
 
@@ -4516,7 +4511,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     game_overlay::SetLook(small_art::Overlay);
     game_overlay::Init(inst, 1, L"BatteryHubOverlay");
     InitSettingsWindow();
-    xmas_tree::Start();
     g_worker = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
     if (!g_demo) {
         auto idle = std::make_unique<controller_idle::Disconnector>(

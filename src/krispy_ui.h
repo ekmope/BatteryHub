@@ -1,5 +1,5 @@
 #pragma once
-// Drawing for the suite's redesigned look: the colours of the three styles, and a canvas that
+// Drawing for the suite's redesigned look: the colours of the two styles, and a canvas that
 // draws boxes, SVG paths, icons and text in design pixels at any scaling. Plain GDI bitmaps and a small rasteriser of
 // its own: no GDI+, no Direct2D, nothing kept but a few fonts and icon masks.
 #include <windows.h>
@@ -18,14 +18,14 @@ Col Mix(Col a, Col b, float t);
 inline COLORREF Ref(Col c) { return RGB((c >> 16) & 255, (c >> 8) & 255, c & 255); }
 
 // ---- the styles ----
-enum Style : int { kClassic = 0, kPixel = 1, kXmas = 2, kStyleCount = 3 };
+enum Style : int { kClassic = 0, kPixel = 1, kStyleCount = 2 };
 
 struct Tok {
     Col page, bar, cap, card, win, well, panel, fg, sub, off, track, line, acc, sky, skyBg, good, warn, bad, badBg, btn, pri,
         priFg, field, sel, wall, goodF, skyF, warnF, badF;  // ...F: the shade for fills; the plain one is for text
-    bool dark, flat;                                        // flat: no edges or shadows (Pixel, Christmas)
+    bool dark, flat;                                        // flat: no edges or shadows (Pixel)
 };
-const Tok& Tokens(int style, bool dark);  // Pixel and Christmas have one look for both themes
+const Tok& Tokens(int style, bool dark);  // Pixel has one look for both themes
 
 // The style kept in `name` (REG_DWORD under HKCU\Software\WirelessBattery); before it was ever chosen, the one Krispy
 // Widgets uses (WidgetsStyle), so the suite matches from the start.

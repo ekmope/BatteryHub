@@ -30,7 +30,7 @@ bool g_beforeXaml = false;  // the taskbar had no XAML content when the strip wa
 bool g_chartOn = true;  // the hover card's 24-hour chart (menu option)
 UINT g_clickMsg, g_hoverMsg;
 bool g_light, g_hover;
-int g_look;          // kui::Style: Classic, Pixel or Christmas
+int g_look;          // kui::Style: Classic or Pixel
 int g_hoverItem = -1;  // device under the mouse
 bool g_background;  // opaque rounded plate behind the text, for transparent / restyled taskbars
 bool g_showPercentSign = true;  // '%' after numeric levels (menu option, PR #1386)
@@ -1327,7 +1327,7 @@ HWND g_cardStrip;      // strip the card was opened from (primary or a mirror)
 constexpr int kCardMessage = -2;
 constexpr UINT_PTR kCardTimer = 1;
 constexpr UINT_PTR kFinderTimer = 3;  // MyFinder: follow the bar every 125 ms
-constexpr UINT_PTR kMotionTimer = 2;  // the charging glyph, and the scenes of the Pixel and Christmas styles
+constexpr UINT_PTR kMotionTimer = 2;  // the charging glyph, and the scenes of the Pixel style
 constexpr UINT kCardDelayMs = 400;
 const wchar_t* kCardClass = L"WirelessBatteryCard";
 

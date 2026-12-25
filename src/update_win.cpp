@@ -532,7 +532,7 @@ protected:  // for tests/update_win_test.cpp
         Hot(900, 20, y0 + 8, 400, 24, head, kwin::Role::Text);
         if (pixel()) {
             gear::Cfg g;
-            g.scene = gear::Scene::Tube, g.w = 400, g.h = 24, g.r = 6, g.part = shown / 100, g.noValue = g.noSnow = g.live = true;
+            g.scene = gear::Scene::Tube, g.w = 400, g.h = 24, g.r = 6, g.part = shown / 100, g.noValue = g.live = true;
             Scene(c, 1, 20, y - 4, 1, g);
             y += 20;
         } else {

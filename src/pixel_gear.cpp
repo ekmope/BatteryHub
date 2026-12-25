@@ -62,11 +62,6 @@ const Spr kSprites[] = {
     { "chart", "...a.../...a.../...a..a/a..a..a/a..a..a/a..a..a" },
     { "sliders", "....aa./aaa.aaa/....aa./......./.aa..../aaa.aaa/.aa...." },
     { "radio", ".aa./aaaa/aaaa/.aa." },
-    { "star", "...a.../...a.../aaaaaaa/.aaaaa./.aa.aa./.a...a." },
-    { "hat", "...rr../..rrrr./.rrrrr./wwwwwww" },
-    { "hat2", "..r../.rrr./wwwww" },
-    { "bow", "rr.rr/.rrr./rr.rr" },
-    { "gift", ".yy.yy./..yyy../rrryrrr/yyyyyyy/rrryrrr/rrryrrr/rrryrrr" },
     { "ruler", "aaaaaaaaaaa/akakakakaka/aaakaaakaaa/aaaaaaaaaaa" },
     { "load", "...a.../...a.../.a.a.a./..aaa../...a.../a.....a/aaaaaaa" },
 
@@ -110,33 +105,27 @@ unsigned Letter(char c) {
 
 struct Pal { Col bg, ink, mid, deep, dark, foam, a, b, k, w, g, r, y; };
 
-Pal Colours(const char* id, St st, bool x) {
+Pal Colours(const char* id, St st) {
     auto P = [](unsigned bg, unsigned ink, unsigned mid, unsigned deep, unsigned dark, unsigned foam, unsigned a = 0xf3f1ea, unsigned b = 0xb9bfd0,
                 unsigned k = 0x2b3350, unsigned w = 0xffffff, unsigned g = 0xff7a45, unsigned r = 0xe23b3b, unsigned y = 0xf6c945) {
         return Pal{ X(bg), X(ink), X(mid), X(deep), X(dark), X(foam), X(a), X(b), X(k), X(w), X(g), X(r), X(y) };
     };
     auto is = [&](const char* a) { return !std::strcmp(id, a); };
     if (st == St::Low || is("micoff") || is("volumeoff"))
-        return x ? P(0x2a0d12, 0xffeaea, 0xe23b3b, 0xab2430, 0x701420, 0xffb3a8, 0xf3f1ea, 0xb9bfd0, 0x2b3350, 0xffffff, 0xf6c945)
-                 : P(0x2a0f12, 0xffeaea, 0xe5484d, 0xb42f35, 0x7a1c22, 0xffb3a8, 0xf3f1ea, 0xb9bfd0, 0x2b3350, 0xffffff, 0xfacc15);
+        return P(0x2a0f12, 0xffeaea, 0xe5484d, 0xb42f35, 0x7a1c22, 0xffb3a8, 0xf3f1ea, 0xb9bfd0, 0x2b3350, 0xffffff, 0xfacc15);
     if (st == St::Asleep || st == St::Off || st == St::Unknown || is("grey"))
-        return x ? P(0x1c2a2b, 0xcddad6, 0x5d7274, 0x4a5c5e, 0x374647, 0xa9bdbc, 0xa3b3b2, 0x71827f, 0x26312f, 0xc3d0cd, 0x71827f, 0xb23b3b, 0xc9b36a)
-                 : P(0x22252e, 0xd2d5de, 0x5a6072, 0x474c5c, 0x353947, 0x8e94a6, 0x9aa0b0, 0x6e7384, 0x2a2d38, 0xb8bdca, 0x6e7384, 0x9a4a4a, 0xa89a5a);
+        return P(0x22252e, 0xd2d5de, 0x5a6072, 0x474c5c, 0x353947, 0x8e94a6, 0x9aa0b0, 0x6e7384, 0x2a2d38, 0xb8bdca, 0x6e7384, 0x9a4a4a, 0xa89a5a);
     if (is("keyboard"))
-        return x ? P(0x173222, 0xfff8e1, 0xf3dc9a, 0xe2c271, 0xc9a24f, 0xfffbe8, 0x7a4a2a, 0x4c2c17, 0x2b3350, 0xfff8e1)
-                 : P(0x21123a, 0xf6ecff, 0x9a5cf0, 0x7440c4, 0x4c2787, 0xdcbcff, 0x4a3570, 0x2e1f4a, 0x2b3350, 0xf6ecff);
+        return P(0x21123a, 0xf6ecff, 0x9a5cf0, 0x7440c4, 0x4c2787, 0xdcbcff, 0x4a3570, 0x2e1f4a, 0x2b3350, 0xf6ecff);
     if (is("headset"))
-        return x ? P(0xf3e6d3, 0x3b2216, 0x7a4a2a, 0x5e3820, 0x432716, 0xfffaf2, 0x3fb562, 0x2a8a48, 0x123a1e, 0xc6f5d2)
-                 : P(0xf5d23c, 0x14244f, 0x2a62d8, 0x1a43a8, 0x0f2a6b, 0x7fd3ec, 0x1b2f66, 0x0b1736, 0x0b1736, 0x6f8ce0);
+        return P(0xf5d23c, 0x14244f, 0x2a62d8, 0x1a43a8, 0x0f2a6b, 0x7fd3ec, 0x1b2f66, 0x0b1736, 0x0b1736, 0x6f8ce0);
     if (is("gamepad"))
-        return x ? P(0x0f2a1a, 0xeafff0, 0x2fa84f, 0x1f7d39, 0x145a2a, 0xc6f5d2) : P(0x0f2a1d, 0xe8fff0, 0x2fc46b, 0x1f9450, 0x136236, 0xb4ffcf);
+        return P(0x0f2a1d, 0xe8fff0, 0x2fc46b, 0x1f9450, 0x136236, 0xb4ffcf);
     if (is("buds") || is("budL") || is("budR") || is("budCase"))
-        return x ? P(0xfff3ea, 0x5a1a2a, 0xe8909a, 0xcf6c78, 0xa84a58, 0xffffff, 0xffffff, 0xd9b8b8, 0x2b3350, 0x5a1a2a)
-                 : P(0xffd9c2, 0x5a2413, 0xff8a5c, 0xe66a3c, 0xb84a24, 0xfff1e6, 0xfffaf4, 0xd9b7a3, 0x5a2413, 0x5a2413);
+        return P(0xffd9c2, 0x5a2413, 0xff8a5c, 0xe66a3c, 0xb84a24, 0xfff1e6, 0xfffaf4, 0xd9b7a3, 0x5a2413, 0x5a2413);
     if (is("phone") || is("speaker"))
-        return x ? P(0x2e1f0c, 0xfff3d6, 0xf6b545, 0xd98f26, 0xa96813, 0xffe9b8, 0xf3f1ea, 0xb9bfd0, 0x2b3350, 0x2f8a48, 0xf6c945)
-                 : P(0xd6f5e6, 0x0d3b2c, 0x2fbf8f, 0x1f9a72, 0x136b4f, 0xf0fff8, 0x0d3b2c, 0x082619, 0x2fbf8f, 0x9be8cc, 0xffffff);
-    return x ? P(0x12283a, 0xf0f8ff, 0x8fd0ee, 0x5fadd6, 0x3b82ab, 0xffffff, 0xe9f1f6) : P(0x101a33, 0xeaf4ff, 0x2a8be0, 0x1c66b5, 0x123f78, 0x9fe0ff);
+        return P(0xd6f5e6, 0x0d3b2c, 0x2fbf8f, 0x1f9a72, 0x136b4f, 0xf0fff8, 0x0d3b2c, 0x082619, 0x2fbf8f, 0x9be8cc, 0xffffff);
+    return P(0x101a33, 0xeaf4ff, 0x2a8be0, 0x1c66b5, 0x123f78, 0x9fe0ff);
 }
 
 inline double Hs(double x, double y) {
@@ -240,7 +229,7 @@ struct Paint {
         }
     }
     struct Where { int x, y, w, h; };
-    Where Float(const char* id, bool big, bool hat, double cx, int sy) {
+    Where Float(const char* id, bool big, double cx, int sy) {
         const std::string mini = std::string("m_") + id;
         const char* r = Find(big ? id : mini.c_str());
         if (!r) r = Find(mini.c_str());
@@ -248,15 +237,10 @@ struct Paint {
         int w, h;
         Size(r, w, h);
         const int bob = Rnd(std::sin(T * 2) * (tiny ? 0.6 : 1)), x = Rnd(cx - w / 2.0),
-                  y = Rnd(Cl(sy - h * 0.62 + bob, tiny ? (k.xmas ? 3.0 : 1.0) : 2.0, (double)(D.rows - h - (k.bigArt ? 0 : 1))));
+                  y = Rnd(Cl(sy - h * 0.62 + bob, tiny ? 1.0 : 2.0, (double)(D.rows - h - (k.bigArt ? 0 : 1))));
         Each(r, [&](int i, int j, char ch) {
             D.Set(x + i, y + j, y + j > sy + 1 ? (Hs(i, j) < 0.35 ? p.deep : ch == 'a' || ch == 'w' ? p.b : p.k) : Ink(ch));
         });
-        if (k.xmas && hat) {
-            const int hx = x + w / 2 - (big ? 3 : 2), hy = y - (big ? 3 : 2);
-            Each(Find(big ? "hat" : "hat2"), [&](int i, int j, char ch) { D.Set(hx + i, hy + j, ch == 'r' ? p.r : X(0xffffff)); });
-            if (big) D.Set(hx + 6, hy + 1, X(0xffffff));
-        }
         return { x, y, w, h };
     }
     void Marks(const Where& B, int sy) {
@@ -330,7 +314,7 @@ struct Paint {
         double cx = k.sx >= 0 ? k.sx : H ? nowX : tiny ? D.cols - 9 : D.cols * 0.68;
         if (!H && S.mx > -50 && !tiny) cx += Cl((S.mx - cx) * 0.35, -9.0, 7.0);
         const int sy = k.st == St::Steps ? Rnd(bot - (bot - top) * 0.6) : f(Cl(Rnd(cx), 0, D.cols - 1));
-        Marks(Float(k.id, !tiny || k.bigArt, !k.noHat, cx, sy), sy);
+        Marks(Float(k.id, !tiny || k.bigArt, cx, sy), sy);
         if (H && S.mx > 0 && S.mx < nowX && !tiny) Reading(Fl(S.mx), f(Fl(S.mx)), lv(Fl(S.mx)), bot, false);
     }
     void Reading(int x, int y, double v, int bot, bool tall) {  // the level under the mouse
@@ -351,7 +335,7 @@ struct Paint {
             for (int y = Rnd(top) - 1; y < bot; ++y) D.Set(x0 - 1, y, p.dark), D.Set(x1, y, p.dark);
             Liquid(x0, x1, f, bot);
             const int c = (x0 + x1) / 2, sy = f(c);
-            const Where B = Float(b.id, true, i != 2, c + 0.5, sy + i % 2);
+            const Where B = Float(b.id, true, c + 0.5, sy + i % 2);
             if (b.charging) D.Spr("bolt", x0 + 1, std::max(Rnd(top) + 1, B.y - 8), X(0xc9760a));
             D.Rect(x0 - 1, bot, w + 2, 9, p.dark);
             const std::string s = std::to_string(b.level);
@@ -374,7 +358,7 @@ struct Paint {
             D.Spr("q", D.cols / 2 - 2, Fl(D.rows * 0.18), p.foam);
             return;
         }
-        const Col up = X(k.xmas ? 0x2fa84f : 0x4ade80), up2 = X(k.xmas ? 0x1f7d39 : 0x22a356);
+        const Col up = X(0x4ade80), up2 = X(0x22a356);
         const int last = D.cols - 6;
         bool rise = false;
         auto at = [&](double x) {
@@ -412,7 +396,6 @@ struct Paint {
         for (int x = 0; x < e; ++x)
             for (int y = 0; y < H; ++y)
                 D.Set(x, y, x >= e - 1 - Fl(T * 5 + y) % 2 ? p.foam
-                          : k.xmas ? (((Fl((x + y - T * 6) / 4) % 2) != 0) ? X(0xfff8ef) : p.mid)
                           : Hs(x - Fl(T * 8), y) < 0.08 || y == 0 ? p.foam : y == H - 1 ? p.deep : p.mid);
         for (int x = 0; x < Rnd(W * k.from); ++x)
             for (int y = 0; y < H; ++y) D.Set(x, y, (x + y) % 2 ? p.dark : p.bg);
@@ -437,33 +420,24 @@ struct Paint {
 
     void Game() {
         const int W = D.cols, H = D.rows, g = H - 6;
-        const bool x_ = k.xmas;
         const double off = T * 6;
-        D.Sky(X(x_ ? 0x0e1a3a : 0x2b3b8a), X(x_ ? 0x33508a : 0x7f8fe0), 0, H);
+        D.Sky(X(0x2b3b8a), X(0x7f8fe0), 0, H);
         for (int i = 0; i < 24; ++i) D.Set(Hs(i, 1) * W, Hs(i, 2) * H * 0.5, X(0xffffff));
         for (int x = 0; x < W; ++x) {
             const int a = Rnd(H * 0.62 - 7 * std::sin((x + off * 0.3) * 0.07) - 3 * std::sin((x + off * 0.3) * 0.19));
-            for (int y = a; y < H; ++y) D.Set(x, y, x_ ? (y < a + 2 ? X(0xe8f2ff) : X(0x3c5a8c)) : X(0x4a5bb0));
+            for (int y = a; y < H; ++y) D.Set(x, y, X(0x4a5bb0));
             for (int y = g; y < H; ++y)
-                D.Set(x, y, y == g ? X(x_ ? 0xffffff : 0x7ee07a) : y == g + 1 ? X(x_ ? 0xdbe9fb : 0x3f9a4a) : (Fl(x + off) + y * 3) % 7 == 0 ? X(0x5a3a24) : X(0x7a5030));
+                D.Set(x, y, y == g ? X(0x7ee07a) : y == g + 1 ? X(0x3f9a4a) : (Fl(x + off) + y * 3) % 7 == 0 ? X(0x5a3a24) : X(0x7a5030));
         }
         for (int i = 0; i < 5; ++i) {
             const int x = Fl(std::fmod(std::fmod(i * 27 - off, W + 20) + W + 20, W + 20)) - 10;
-            if (x_) {
-                static const unsigned ball[] = { 0xf6c945, 0xe23b3b, 0x8fd0ee };
-                for (int r = 0; r < 9; ++r)
-                    for (int q = -(r / 2); q <= r / 2; ++q) D.Set(x + q, g - 10 + r, (r + q) % 5 == 0 ? X(ball[i % 3]) : X(0x2f8a48));
-                D.Set(x, g - 1, X(0x7a4a2a));
-            } else {
-                D.Rect(x, g - 5 - i % 2 * 3, 5, 5 + i % 2 * 3, X(0x2fae6a));
-                D.Rect(x - 1, g - 6 - i % 2 * 3, 7, 2, X(0x5fe39a));
-            }
+            D.Rect(x, g - 5 - i % 2 * 3, 5, 5 + i % 2 * 3, X(0x2fae6a));
+            D.Rect(x - 1, g - 6 - i % 2 * 3, 7, 2, X(0x5fe39a));
         }
         const double j = T - S.jumpAt, jy = j < 0.8 ? std::sin(j / 0.8 * 3.14) * 9 : 0;
         const int hx = Fl(W * 0.3), hy = Rnd(g - 7 - jy), run = Fl(T * 7) % 2;
-        D.Rect(hx, hy, 4, 2, X(0xe23b3b)), D.Rect(hx, hy + 2, 4, 2, X(0xffd9b8)), D.Rect(hx, hy + 4, 4, 2, X(x_ ? 0xe23b3b : 0x2a62d8));
+        D.Rect(hx, hy, 4, 2, X(0xe23b3b)), D.Rect(hx, hy + 2, 4, 2, X(0xffd9b8)), D.Rect(hx, hy + 4, 4, 2, X(0x2a62d8));
         D.Set(hx + (run ? 0 : 1), hy + 6, X(0x20222a)), D.Set(hx + (run ? 3 : 2), hy + 6, X(0x20222a));
-        if (x_) D.Set(hx - 1, hy, X(0xffffff));
     }
 
     // The six apps as little machines, 40 x 26 cells.
@@ -523,16 +497,6 @@ struct Paint {
         const bool alive = k.st == St::Running || k.st == St::Update || k.st == St::Done || S.hot;
         D.Rect(0, 0, D.cols, D.rows, p.bg);
         D.ox = ox, D.oy = oy;
-        if (k.st == St::None && k.xmas) {  // not installed yet: a present
-            const std::string a = k.app;
-            const Col c = X(a == "bat" ? 0xe23b3b : a == "np" ? 0x7a4fc0 : a == "mix" ? 0x2f8fc0 : a == "pom" ? 0xd98f26 : a == "todo" ? 0x2fa84f : 0xc2456a),
-                      gold = X(0xf6c945);
-            const int w = S.hot ? Rnd(std::sin(T * 14)) : 0;
-            D.Rect(10 + w, 9, 20, 15, c), D.Rect(9 + w, 7, 22, 4, c), D.Rect(18 + w, 7, 4, 17, gold), D.Rect(10 + w, 15, 20, 2, gold);
-            D.Disc(16 + w, 4, 2, gold), D.Disc(23 + w, 4, 2, gold), D.Rect(9 + w, 10, 22, 1, kui::Mix(p.bg, X(0), 0.2f));
-            D.ox = D.oy = 0;
-            return;
-        }
         const bool sm = tiny;
         tiny = true;
         Machine(alive ? T : 1.2);
@@ -561,14 +525,13 @@ struct Paint {
     // The hub's header: one house an app.
     void Town() {
         const int W = D.cols, H = D.rows;
-        const bool x_ = k.xmas;
-        D.Sky(X(x_ ? 0x0c1a2e : 0x1a1f46), X(x_ ? 0x1f4a4a : 0x4b3f86), 0, H);
+        D.Sky(X(0x1a1f46), X(0x4b3f86), 0, H);
         for (int i = 0; i < 46; ++i)
             if ((i + Fl(T * 2)) % 9 && Hs(i, 1) * W > k.quiet / 4) D.Set(Hs(i, 1) * W, Hs(i, 2) * H * 0.7, i % 3 ? X(0x8f96d8) : X(0xffffff));
-        D.Disc(W - 38, 4, 3, X(0xffe9b0)), D.Disc(W - 36, 3, 2, X(x_ ? 0x0f2436 : 0x242a55));
+        D.Disc(W - 38, 4, 3, X(0xffe9b0)), D.Disc(W - 36, 3, 2, X(0x242a55));
         for (int x = 0; x < W; ++x) {
             const int a = Rnd(H - 3 - Cl((x - k.quiet / 4 + 18) / 18.0, 0.0, 1.0) * (4 + 3 * std::sin(x * 0.045 + 1) + 2 * std::sin(x * 0.11)));
-            for (int y = a; y < H; ++y) D.Set(x, y, x_ ? (y < a + 1 ? X(0xffffff) : X(0xc9dcec)) : y < a + 1 ? X(0x4fae6a) : X(0x2a6b45));
+            for (int y = a; y < H; ++y) D.Set(x, y, y < a + 1 ? X(0x4fae6a) : X(0x2a6b45));
         }
         static const unsigned cs[6][2] = { { 0xf5d23c, 0xc79a12 }, { 0x9a5cf0, 0x6433b0 }, { 0x2a8be0, 0x1a5fa0 }, { 0xff7a45, 0xb84a1c }, { 0x2fc46b, 0x17803f }, { 0xf472b6, 0xa83a78 } };
         for (int i = 0; i < (int)k.houses.size() && i < 6; ++i) {
@@ -592,27 +555,17 @@ struct Paint {
                 }
                 continue;
             }
-            for (int r = 0; r < 5; ++r) D.Rect(x - 1 + r, y - 1 - r, 16 - r * 2, 1, x_ ? X(0xffffff) : c1);
+            for (int r = 0; r < 5; ++r) D.Rect(x - 1 + r, y - 1 - r, 16 - r * 2, 1, c1);
             D.Rect(x + 10, y - 6, 2, 4, c1);
             const bool lit = st == St::Running || st == St::Done;
             const Col win = X(lit ? 0xfff2b0 : 0x2b3050);
             D.Rect(x + 2, y + 3, 3, 3, win), D.Rect(x + 9, y + 3, 3, 3, win), D.Rect(x + 6, y + 6, 3, 6, X(0x3a2418));
-            if (x_)
-                for (int q = 0; q < 14; q += 2) D.Set(x + q, y + 1, (q / 2 + Fl(T * 2)) % 3 ? X(0xf6c945) : X(0xe23b3b));
             if (lit)
                 for (int q = 0; q < 3; ++q) {
                     const double u = std::fmod(T * 0.5 + q / 3.0, 1);
                     D.Set(x + 10 + std::sin(u * 6 + i) * 1.5, y - 7 - u * 8, X(0xd9dcf2));
                 }
             if (st == St::Update) D.Spr("up", x + 4, y - 13 + Fl(T * 3) % 2, X(0x7fdcff));
-        }
-        if (x_ && !k.noTree) {
-            static const unsigned ball[] = { 0xf6c945, 0xe23b3b, 0x8fd0ee };
-            const int x = k.treeX, g = H - 4;
-            for (int r = 0; r < 15; ++r)
-                for (int q = -Fl(r / 2.2); q <= Fl(r / 2.2); ++q)
-                    D.Set(x + q, g - 15 + r, (r * 3 + q + Fl(T * 2)) % 7 == 0 ? X(ball[(r + q + 30) % 3]) : X(0x1f7d39));
-            D.Spr("star", x - 3, g - 19, X(0xf6c945));
         }
         if (S.splash && T - S.splashAt < 1.4) {
             const double a = T - S.splashAt;
@@ -621,20 +574,6 @@ struct Paint {
         }
     }
 
-    void Snow() {
-        const bool light = ((p.bg >> 16) & 255) > 200;
-        const Col flake = X(light ? 0xc9dbe8 : 0xffffff);
-        for (int x = 0; x < D.cols; ++x)
-            for (int y = 0; y < (Hs(x, 9) < 0.45 ? 2 : 1); ++y) D.Set(x, y, X(light ? 0xffffff : 0xf4f8ff));
-        const int n = std::min(60, Rnd(D.cols * D.rows / (tiny ? 110.0 : 120.0)));
-        for (int i = 0; i < n; ++i) {
-            const int x = Fl(std::fmod(std::fmod(Hs(i, 1) * D.cols + std::sin(T * 0.8 + i) * 1.5, D.cols) + D.cols, D.cols)),
-                      y = Fl(std::fmod(Hs(i, 2) * D.rows + T * (1.5 + Hs(i, 3) * 2.5), D.rows));
-            if (!k.title.empty() && y * k.c < 66 && x < D.cols * 0.82) continue;  // not over the words
-            if (k.quiet && x * k.c < k.quiet) continue;
-            D.Set(x, y, flake);
-        }
-    }
 };
 
 void Burst(State& s, int n, float x, float y) {
@@ -677,9 +616,9 @@ void Draw(kui::Canvas& to, float x, float y, float scale, const Cfg& c, State& s
     const int cols = (int)std::ceil(c.w / c.c), rows = (int)std::ceil(c.h / c.c);
     const bool tiny = rows < 22;
     Grid grid(cols, rows);
-    Paint q{ grid, s, c, Colours(c.scene == Scene::App ? AppInk(c.app) : c.id, c.st, c.xmas), tiny, s.t };
-    if (c.scene != Scene::App && c.scene != Scene::Gear && c.scene != Scene::Radar && c.st != St::Low && c.st != St::Asleep) q.p = Colours(c.id, St::Ok, c.xmas);
-    if (c.scene == Scene::App) q.p = Colours(AppInk(c.app), St::Ok, c.xmas);
+    Paint q{ grid, s, c, Colours(c.scene == Scene::App ? AppInk(c.app) : c.id, c.st), tiny, s.t };
+    if (c.scene != Scene::App && c.scene != Scene::Gear && c.scene != Scene::Radar && c.st != St::Low && c.st != St::Asleep) q.p = Colours(c.id, St::Ok);
+    if (c.scene == Scene::App) q.p = Colours(AppInk(c.app), St::Ok);
     if (c.mid) q.p.mid = c.mid;
     if (c.deep) q.p.deep = c.deep;
     if (c.dark) q.p.dark = c.dark;
@@ -697,10 +636,6 @@ void Draw(kui::Canvas& to, float x, float y, float scale, const Cfg& c, State& s
     }
     static const unsigned bit[] = { 0xfacc15, 0xf472b6, 0x38bdf8, 0x4ade80, 0xffffff };
     for (const Bit& b : s.bits) grid.Set(b.x, b.y, X(bit[b.i]));
-    if (c.xmas && !c.noSnow) {
-        q.Snow();
-        if (q.readX >= 0) q.Reading(q.readX, q.readY, q.readV, q.readBot, true);  // no flakes on the number
-    }
 
     const float k = to.k * scale;
     kui::Canvas cv((int)(c.w * k + 0.5f), (int)(c.h * k + 0.5f), k);
@@ -751,8 +686,8 @@ void Sprite(kui::Canvas& to, const char* name, float x, float y, float size, con
 
 const char* Rows(const char* name) { return Find(name); }
 
-std::vector<Ink> SpriteInk(const char* id, bool xmas) {
-    const Pal p = Colours(id, St::Ok, xmas);
+std::vector<Ink> SpriteInk(const char* id) {
+    const Pal p = Colours(id, St::Ok);
     return { { 'a', p.a }, { 'b', p.b }, { 'k', p.k }, { 'w', p.w }, { 'g', p.g }, { 'r', p.r }, { 'y', p.y } };
 }
 

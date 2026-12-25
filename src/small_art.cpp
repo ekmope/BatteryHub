@@ -53,7 +53,7 @@ HICON TrayIcon(const Tray& t, int size, int style, bool dark) {
     if (style != kui::kClassic) {
         gear::Cfg g;
         const float scale = Square(g, size, t.icon ? 16 : 12);
-        g.st = t.st, g.v = (float)std::max(0, t.level), g.xmas = style == kui::kXmas, g.r = g.w / 6, g.noPercent = g.noSnow = g.noHat = true;
+        g.st = t.st, g.v = (float)std::max(0, t.level), g.r = g.w / 6, g.noPercent = true;
         if (t.icon) {
             g.id = t.icon, g.noValue = true, g.sx = g.w / 8;
         } else {
@@ -94,7 +94,7 @@ HICON Notice(const char* icon, Tone tone, int level, int size, int style, bool d
     if (style != kui::kClassic) {
         gear::Cfg g;
         const float scale = Square(g, size, 18);
-        g.id = icon, g.v = (float)std::max(0, level), g.r = g.w * 14 / 72, g.noValue = true, g.xmas = style == kui::kXmas;
+        g.id = icon, g.v = (float)std::max(0, level), g.r = g.w * 14 / 72, g.noValue = true;
         g.st = tone == Tone::Low || tone == Tone::Mute ? gear::St::Low : tone == Tone::Full ? gear::St::Full : tone == Tone::Charging ? gear::St::Charging
              : tone == Tone::Off ? gear::St::Asleep : gear::St::Ok;
         const bool narrow = !std::strcmp(icon, "mouse") || !std::strcmp(icon, "micoff") || !std::strcmp(icon, "mic") || !std::strcmp(icon, "phone");

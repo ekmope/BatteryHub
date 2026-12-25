@@ -98,7 +98,7 @@ protected:
     // Redraws one part at once, without painting the rest; nothing when a full Paint is due anyway.
     void Patch(float x, float y, float w, float h, const std::function<void(kui::Canvas&)>& draw);
     bool mute = false;           // while set, Hot does nothing: what is painted cannot be used
-    // The scene above the title bar (Pixel and Christmas), set before Open.
+    // The scene above the title bar (Pixel), set before Open.
     void Banner(const gear::Cfg& cfg, float h = 72) { banner_ = cfg, bannerH_ = h; }
 
     // Edit boxes are Windows' own, without a frame: Field() draws it. `at`: the box; the text sits inside.

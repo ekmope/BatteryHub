@@ -208,7 +208,7 @@ std::wstring Key(const WidgetItem& it) {  // the parts of a pair of earbuds shar
 
 struct Spot { float x = 0, y = 0, w = 0, h = 0; };
 
-// ---- Pixel and Christmas ----
+// ---- Pixel ----
 
 const char* SceneId(const WidgetItem& it) {
     const char* n = IconName(it);
@@ -238,7 +238,7 @@ void Fit(gear::Cfg& c) {
 
 gear::Cfg Tile(const WidgetItem& it, const Look& look, bool vertical, float barH) {
     gear::Cfg c;
-    c.id = SceneId(it), c.st = SceneState(it), c.xmas = look.style == kui::kXmas;
+    c.id = SceneId(it), c.st = SceneState(it);
     c.v = Mic(it) ? (it.alert ? 0.0f : 100.0f) : (float)std::max(0, it.percent);
     c.seed = 1;
     for (wchar_t ch : it.name) c.seed = (c.seed * 7 + ch) % 97;
@@ -519,7 +519,7 @@ std::wstring Joined(const std::vector<std::wstring>& parts) {
 
 std::unique_ptr<Canvas> PixelCard(const WidgetItem* it, const std::wstring& message, bool chart, const Look& look, RECT& body) {
     gear::Cfg c;
-    c.w = kCardW, c.h = 400, c.c = 6, c.live = true, c.xmas = look.style == kui::kXmas;
+    c.w = kCardW, c.h = 400, c.c = 6, c.live = true;
     c.sub = message;
     std::wstring name = L"\x1";
     if (!it) {
@@ -535,7 +535,7 @@ std::unique_ptr<Canvas> PixelCard(const WidgetItem* it, const std::wstring& mess
         if (it->full && !it->side.empty()) sub = { it->via, it->side }, c.note.clear();  // the device floats where the note is
         c.sub = Joined(sub);
         if (Mic(*it)) {
-            c.h = 192, c.v = it->alert ? 18.0f : 100.0f, c.ownValue = true, c.value = it->text, c.fs = 44, c.vy = 118, c.noHat = true, c.sx = 42, c.sub = it->side;
+            c.h = 192, c.v = it->alert ? 18.0f : 100.0f, c.ownValue = true, c.value = it->text, c.fs = 44, c.vy = 118, c.sx = 42, c.sub = it->side;
         } else if (!it->buds.empty()) {
             c.scene = gear::Scene::Trio, c.id = "buds", c.ownValue = false;
             c.note.clear();

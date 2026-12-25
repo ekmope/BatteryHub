@@ -1,5 +1,5 @@
 #pragma once
-// The small animated scenes of the Pixel and Christmas styles: a device afloat in its battery,
+// The small animated scenes of the Pixel style: a device afloat in its battery,
 // three glasses for earbuds, a pixel chart, the hub's app machines and its town. Drawn in square cells into a
 // kui::Canvas. Nothing here keeps time by itself: the owner steps the state from its own timer, and stops when hidden.
 #include <string>
@@ -24,15 +24,15 @@ struct Cfg {
     St st = St::Ok;
     float v = 50;  // level 0..100
     int seed = 1;
-    bool xmas = false, live = false, still = false;
-    bool noSprite = false, noPercent = false, noSnow = false, noValue = false, noHat = false, axis = false, sweep = false, noTree = false;
+    bool live = false, still = false;
+    bool noSprite = false, noPercent = false, noValue = false, axis = false, sweep = false;
     bool bigArt = false;  // the full-size sprite, also in a small scene
     int steps = 2;  // St::Steps: glasses filled, of three
     bool ownValue = false;  // `value` is shown instead of the level
     std::wstring value, tag, title, sub, note;
     float fs = 0, vx = -1, vy = -1, pad = 20, titleSize = 22, subSize = 13, noteRight = 20, tagSize = 11, edge = 0;  // edge: the outline of the value; 0: by size
     float top = 0.24f, sx = -1, cx = 0.5f, quiet = 0;
-    int x0 = 0, townX = 112, treeX = 100;
+    int x0 = 0, townX = 112;
     std::vector<float> hist;  // levels of the last day, evenly spaced; empty: none
     std::string fore;         // set: a dotted slope down to empty on the right
     std::vector<Part> parts;
@@ -75,6 +75,6 @@ const char* Rows(const char* name);
 struct Ink { char ch; kui::Col c; };
 void Sprite(kui::Canvas& to, const char* name, float x, float y, float size, const std::vector<Ink>& pal);
 // The colours of the sprite `id` in its own scene (a, b, k, w, g, r, y).
-std::vector<Ink> SpriteInk(const char* id, bool xmas);
+std::vector<Ink> SpriteInk(const char* id);
 
 }  // namespace gear

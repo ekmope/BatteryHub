@@ -103,7 +103,7 @@ void Read(Level& l) {
     const auto b = g_menu->banner.find(l.menu);
     if (Pixel() && b != g_menu->banner.end()) {
         l.banner = true, l.top = b->second;
-        l.top.w = kWidth, l.top.h = kBanner, l.top.r = 0, l.top.xmas = g_menu->style == kui::kXmas;
+        l.top.w = kWidth, l.top.h = kBanner, l.top.r = 0;
         if (l.top.sx < 0) l.top.sx = 56;
     }
 }
@@ -212,8 +212,7 @@ void PaintRow(Canvas& cv, Level& l, Row& r, int index, float x0, float y0) {
         if (Pixel()) {
             gear::Cfg g;
             g.w = 84, g.h = 40, g.c = 4, g.r = 8, g.id = r.d.icon ? r.d.icon : "device", g.v = (float)std::max(0, r.d.level), g.st = r.d.st;
-            g.fs = 16, g.vx = 6, g.vy = 32, g.sx = !std::strcmp(g.id, "mouse") ? 17.0f : 15.0f, g.noHat = true, g.seed = index + 20;
-            g.xmas = g_menu->style == kui::kXmas;
+            g.fs = 16, g.vx = 6, g.vy = 32, g.sx = !std::strcmp(g.id, "mouse") ? 17.0f : 15.0f, g.seed = index + 20;
             if (!r.d.levelText.empty()) g.ownValue = true, g.value = r.d.levelText, g.fs = 13;
             gear::Draw(cv, x0 + c.end - 84, mid - 20, 1, g, r.scene);
         } else {

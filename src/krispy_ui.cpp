@@ -39,11 +39,7 @@ const Tok& Tokens(int style, bool dark) {
         X(0x0f0f11), X(0x141416), X(0x15161b), X(0x15161b), X(0x15161b), X(0x0f1014), X(0x20222a), X(0xf3f1ea), X(0xb0aea8), X(0x97959e),
         X(0x343741), X(0x2a2c34), X(0xfacc15), X(0x38bdf8), XA(0x38bdf8, 0.15f), X(0x4ade80), X(0xfacc15), X(0xff8a6a), XA(0xff7a45, 0.16f),
         X(0x2a2c34), X(0xf3f1ea), X(0x15161b), X(0x0f1014), X(0x2a2c34), X(0x2b3b63), X(0x4ade80), X(0x38bdf8), X(0xfacc15), X(0xff7a45), true, true };
-    static const Tok xmas = {
-        X(0x0e1712), X(0x0a110d), X(0x13201a), X(0x13201a), X(0x13201a), X(0x0c1611), X(0x1a2a21), X(0xfff8ef), X(0xb3c2b8), X(0x94a89b),
-        X(0x2c4035), X(0x24342b), X(0xf6c945), X(0xf6c945), XA(0xf6c945, 0.14f), X(0x5fd07d), X(0xf6c945), X(0xff7a70), XA(0xff5a4f, 0.16f),
-        X(0x24382d), X(0xf6c945), X(0x13201a), X(0x0c1611), X(0x24382d), X(0x1f3a2c), X(0x2fa84f), X(0xf6c945), X(0xf6c945), X(0xe23b3b), true, true };
-    return style == kPixel ? pixel : style == kXmas ? xmas : dark ? classicDark : classicLight;
+    return style == kPixel ? pixel : dark ? classicDark : classicLight;
 }
 
 int LoadStyle(const wchar_t* name) {

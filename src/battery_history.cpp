@@ -251,7 +251,7 @@ private:
         // The chart.
         const float h = H - 24 - y;
         Panel(c, 24, y, W - 48, h);
-        const Col rec = !pixel() ? t().skyF : style == kXmas ? X(0x8fd0ee) : X(0x2a8be0);
+        const Col rec = !pixel() ? t().skyF : X(0x2a8be0);
         float kx = 40;
         const auto legend = [&](Col col, const std::wstring& s) {
             c.Box(kx, y + 21, 14, 4, 2, col);

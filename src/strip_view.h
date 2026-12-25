@@ -35,7 +35,7 @@ std::unique_ptr<kui::Canvas> Strip(const std::vector<WidgetItem>& items, int bar
 // The hover card of `item`, or with item null the one for no devices (`message`). `body`: the card without its shadow.
 std::unique_ptr<kui::Canvas> Card(const WidgetItem* item, const std::wstring& message, bool chart, const Look& look, RECT& body);
 
-// Pixel and Christmas scenes and the charging glyph move: forward by `ms`. Next(): when to step again, 0 = nothing moves.
+// Pixel scenes and the charging glyph move: forward by `ms`. Next(): when to step again, 0 = nothing moves.
 void Step(unsigned ms);
 unsigned Next(const std::vector<WidgetItem>& items, const Look& look, bool card);
 void Splash(const WidgetItem& item);  // a click on its tile

@@ -29,7 +29,7 @@ struct Decor {
 struct Menu {
     HMENU menu = nullptr;
     std::map<UINT_PTR, Decor> decor;    // by command id, or by the submenu's handle
-    std::map<HMENU, gear::Cfg> banner;  // Pixel and Christmas: the scene on top of a menu
+    std::map<HMENU, gear::Cfg> banner;  // Pixel: the scene on top of a menu
     int style = 0;
     bool dark = true, rtl = false;
 };

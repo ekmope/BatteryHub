@@ -64,7 +64,7 @@ void SetItems(const std::vector<WidgetItem>& items, const std::wstring& summary)
 // The 24-hour chart in the card shown when the mouse rests on a device (on by default).
 void SetCardChart(bool chart);
 void SetLightTheme(bool light);
-// The look (kui::Style): Classic, Pixel or Christmas (kept across Create/Destroy).
+// The look (kui::Style): Classic or Pixel (kept across Create/Destroy).
 void SetLook(int look);
 void Redraw();  // with other device icons
 // Re-reads "Show accent colour on Start and taskbar" and the accent colour: the hover card
