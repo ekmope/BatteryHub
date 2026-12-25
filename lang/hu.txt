@@ -146,14 +146,9 @@ Start with Windows = Indítás a Windowszal
 Start with Windows (Windows settings)... = Indítás a Windowszal (Windows beállítások)...
 Exit = Kilépés
 Device = Eszköz
-Type = Típus
-Your name = A neved
-Notes = Megjegyzések
-Send = Küldés
 Close = Bezárás
 
 Try to read unknown devices (experimental) = Ismeretlen eszközök olvasása (kísérleti)
-Steps = Lépések
 Other monitor = Másik monitor
 Display {number} = {number}. kijelző
 
@@ -171,7 +166,7 @@ Low = Alacsony
 Critical = Kritikus
 Empty = Üres
 
-# Device types (request window)
+# Device types
 mouse = egér
 keyboard = billentyűzet
 headset = fejhallgató

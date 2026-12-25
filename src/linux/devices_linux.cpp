@@ -129,6 +129,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollPulsar(ctx);     // before Kysona, which also scans the 3710 vendor id
     PollAtkBitmouse(ctx);  // before Kysona, which would probe the NK dongle with the wrong protocol
     PollChimera(ctx);      // Chimera V2 mouse (3554:F512), before Kysona which shares the 3554 vendor id
+    PollHecateG5mPro(ctx);
     PollKysona(ctx);
     PollKeychron(ctx);
     PollCherry(ctx);
@@ -149,6 +150,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollRawm(ctx);
     PollBloody(ctx);
     PollAkko(ctx);
+    PollAkkoKeyboard(ctx);
     PollRongyuan(ctx);
     PollVgnClient(ctx);  // VGN: after the drivers that already claim VGN ids (320F ATK keyboards, 3554 Kysona/AULA, 3151 Rongyuan)
     PollSonix(ctx);
@@ -171,6 +173,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollMachenike(ctx);  // before Ajazz in PollMiscMice, which shares the L7's 248A vendor id
     PollNiceboy(ctx);    // exact 248A:FA02 match, also before the Ajazz / Delux pollers
     PollMchoseModern(ctx);
+    PollXiaomi(ctx);  // exact Xiaomi 2717:50FC match
     PollMchoseHeadset(ctx);
     PollMchoseV9Pro(ctx);
     PollMchoseV9Turbo(ctx);  // V9 Turbo family: bare frame, not the MC one above
@@ -180,12 +183,15 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollFantech(ctx);
     PollRaigor(ctx);
     PollDexp(ctx);  // exact 32C2:0027 match
+    PollGamebooster(ctx);  // exact 36A4 / B6A4:4000 / 4001 match
     PollSolakaka(ctx);  // exact ELAN 04F3:026E / 026F match
     PollRazerHeadsets(ctx);  // before the generic Razer driver, which shares the vendor id
     PollBarracudaPro(ctx);   // before the generic Razer driver as well
     PollHyperX(ctx);
     PollLogitechG435(ctx);  // before the HID++ driver, which shares the vendor id
     PollLogitechG735(ctx);  // likewise
+    PollLogitechCenturion(ctx);  // likewise
+    PollLogitechG321(ctx);       // likewise
     PollAstro(ctx);
     PollLogitech(ctx);
     PollRazer(ctx);
@@ -205,6 +211,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollAula(ctx);           // AULA / MCHOSE wireless keyboards
     PollNinjutso(ctx);       // Sora V2 / Ten on their 1K receivers
     PollRapoo(ctx);          // Rapoo VT gaming mice (passive status reports)
+    PollSonyPulse3d(ctx);    // Sony Pulse 3D / Gold / Platinum wireless headsets
     return DedupeByKey(std::move(ctx.out));
 }
 

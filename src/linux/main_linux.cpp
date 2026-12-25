@@ -431,8 +431,9 @@ std::wstring StatusText(const DeviceStatus& s) {
     else if (lastPct >= 0) t = i18n::Fmt(L"{percent}% (last known)", { { L"percent", std::to_wstring(lastPct) } });
     else t = i18n::Tr(L"unknown");
     if (!s.detail.empty() && s.percent >= 0) t += L" (" + s.detail + L")";
-    if (s.full || (s.charging && s.percent >= 100)) t += std::wstring(L", ") + i18n::Tr(L"fully charged");
-    else if (s.charging) t += std::wstring(L", ") + i18n::Tr(L"charging");
+    if (!s.asleep && s.percent >= 0 && s.FullyCharged()) t += std::wstring(L", ") + i18n::Tr(L"fully charged");
+    else if (!s.asleep && s.percent >= 0 && s.charging) t += std::wstring(L", ") + i18n::Tr(L"charging");
+    if (const auto* warning = s.BatteryWarning()) t += std::wstring(L", ") + i18n::Tr(warning);
     if (s.asleep) t += std::wstring(L", ") + i18n::Tr(L"asleep");
     return t;
 }
@@ -772,8 +773,10 @@ void RecomputePresentation() {
         } else {
             dim = true;
         }
-        charging |= s->charging;
-        if (s->percent >= 0 && s->percent <= lowCutoff && !s->charging) low = true;
+        if (s->connected && !s->asleep && s->percent >= 0 && !s->PowerPending()) {
+            charging |= s->charging && !s->FullyCharged();
+            if (s->percent <= lowCutoff && !s->OnExternalPower()) low = true;
+        }
         if (tip != "BatteryHub") tip += "\n";
         else tip = "";
         tip += WideToUtf8(DeviceDisplayName(*s)) + ": " + WideToUtf8(StatusText(*s));
@@ -902,7 +905,8 @@ static GVariant* sni_get_property(GDBusConnection*, const gchar*, const gchar*, 
         for (const auto& s : g.devices) {
             int thr = alerts::EffectiveThreshold(g.alertOverrides, s.key);
             int cutoff = thr > 0 ? thr : kLowBattery;
-            low |= (s.percent >= 0 && s.percent <= cutoff && !s.charging);
+            low |= (s.connected && !s.asleep && s.percent >= 0 && s.percent <= cutoff &&
+                    !s.OnExternalPower() && !s.PowerPending());
         }
         return g_variant_new_string(low ? "NeedsAttention" : (g.devices.empty() ? "Passive" : "Active"));
     }
@@ -1297,14 +1301,17 @@ void OnActivate(GApplication*) {
 void Worker() {
     while (!g.stop) {
         std::vector<DeviceStatus> result = g.demo ? DemoDevices() : PollAllDevices();
+        // Keep the device visible with its level unknown while the driver waits for confirmation.
+        unsigned waitMs = g.pollSeconds.load() * 1000U;
+        for (const auto& s : result)
+            if (s.retryAfterMs) waitMs = std::min(waitMs, s.retryAfterMs);
         {
             std::lock_guard<std::mutex> lock(g.mu);
             g.pending = std::move(result);
         }
         g_main_context_invoke(nullptr, PushResults, nullptr);
         std::unique_lock<std::mutex> lock(g.mu);
-        int waitSec = g.pollSeconds.load();
-        g.cv.wait_for(lock, std::chrono::seconds(waitSec), [&] { return g.stop || g.wake; });
+        g.cv.wait_for(lock, std::chrono::milliseconds(waitMs), [&] { return g.stop || g.wake; });
         g.wake = false;
     }
 }

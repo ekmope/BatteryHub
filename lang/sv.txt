@@ -84,11 +84,8 @@ Check battery every = Intervall för batterikontroll
 Refresh now = Uppdatera nu
 Start with Windows = Starta med Windows
 Exit = Avsluta
+The site answered with an error ({code}). Please try again later. = Webbplatsen svarade med ett fel ({code}). Försök igen senare.
 Device = Enhet
-Type = Typ
-Your name = Ditt namn
-Notes = Anteckningar
-Send = Skicka
 Close = Stäng
 Other monitor = Annan bildskärm
 Display {number} = Bildskärm {number}
@@ -107,7 +104,7 @@ Low = Låg
 Critical = Kritisk
 Empty = Tom
 
-# Device types (request window)
+# Device types
 mouse = mus
 keyboard = tangentbord
 headset = headset

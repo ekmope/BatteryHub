@@ -89,11 +89,8 @@ Check battery every = ตรวจสอบแบตเตอรี่ทุก�
 Refresh now = รีเฟรชทันที
 Start with Windows = เปิดโปรแกรมพร้อม Windows
 Exit = ออกจากโปรแกรม
+The site answered with an error ({code}). Please try again later. = เว็บไซต์ตอบกลับด้วยข้อผิดพลาด ({code}) โปรดลองอีกครั้งในภายหลัง
 Device = อุปกรณ์
-Type = ประเภท
-Your name = ชื่อของคุณ
-Notes = หมายเหตุ
-Send = ส่ง
 Close = ปิด
 Other monitor = หน้าจออื่น
 Display {number} = จอแสดงผล {number}
@@ -112,7 +109,7 @@ Low = ต่ำ
 Critical = วิกฤต
 Empty = หมด
 
-# Device types (request window)
+# Device types
 mouse = เมาส์
 keyboard = คีย์บอร์ด
 headset = หูฟัง

@@ -98,11 +98,8 @@ Start with Windows = Windows bilan birga ishga tushirish
 Start at login = Tizimga kirganda ishga tushirish
 Exit = Chiqish
 Quit = Chiqish
+The site answered with an error ({code}). Please try again later. = Sayt xatolik qaytardi ({code}). Iltimos, keyinroq qayta urinib ko'ring.
 Device = Qurilma
-Type = Turi
-Your name = Ismingiz
-Notes = Izohlar
-Send = Yuborish
 Close = Yopish
 Other monitor = Boshqa monitor
 Display {number} = Ekran {number}
@@ -121,7 +118,7 @@ Low = Past
 Critical = Juda past
 Empty = Bo'sh
 
-# Device types (request window)
+# Device types
 mouse = sichqoncha
 keyboard = klaviatura
 headset = quloqchin

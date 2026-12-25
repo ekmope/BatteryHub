@@ -99,6 +99,7 @@ Tray (device icon) = Benachrichtigungsbereich (Gerätesymbol)
 Tray (battery percentage) = Benachrichtigungsbereich (Prozentwerte)
 Background behind taskbar text (for transparent taskbars) = Hintergrund hinter dem Taskleistentext (für transparente Taskleisten)
 Show percent sign (%) = Prozentzeichen (%) anzeigen
+Show level bar under percentage = Zustandsbalken unter Prozentwert anzeigen
 Mark devices on a 2.4 GHz receiver = Geräte an einem 2,4-GHz-Empfänger markieren
 Position on the taskbar = Position auf der Taskleiste
 Next to the notification area = Neben dem Benachrichtigungsbereich
@@ -140,11 +141,8 @@ Clear the battery history of every device? This cannot be undone. = Möchten Sie
 Refresh now = Jetzt aktualisieren
 Start with Windows = Mit Windows starten
 Exit = Beenden
+The site answered with an error ({code}). Please try again later. = Die Seite hat mit einem Fehler geantwortet ({code}). Bitte versuchen Sie es später erneut.
 Device = Gerät
-Type = Typ
-Your name = Ihr Name
-Notes = Hinweise
-Send = Senden
 Close = Schließen
 Other monitor = Anderer Bildschirm
 Display {number} = Bildschirm {number}
@@ -163,7 +161,7 @@ Low = Niedrig
 Critical = Kritisch
 Empty = Leer
 
-# Device types (request window)
+# Device types
 mouse = Maus
 keyboard = Tastatur
 headset = Headset
@@ -298,3 +296,6 @@ Recent session: {runtime} = Letzte Ladung: {runtime}
 Historical average: {runtime} = Durchschnitt: {runtime}
 Battery health unavailable = Batteriezustand nicht verfügbar.
 ~{days} days = ~{days} Tg.
+Read battery without Steam / game (extended Bluetooth mode) = Akku direkt ohne Steam/Spiel lesen (erweiterter Bluetooth-Modus)
+Switches Bluetooth PlayStation controllers to extended reports so BatteryHub can read the battery right away. Steam and modern games with DualSense support handle this, but older games without Steam, browsers and joy.cpl may not see input until you reconnect the controller. Enable extended Bluetooth mode? = Schaltet Bluetooth-PlayStation-Controller in den erweiterten Modus, damit BatteryHub den Akkustand sofort lesen kann. Steam und moderne Spiele mit DualSense-Unterstützung kommen damit klar, ältere Spiele ohne Steam, Browser und joy.cpl erkennen bis zum nächsten Aus- und Einschalten aber eventuell keine Eingaben mehr. Erweiterten Bluetooth-Modus aktivieren?
+Touchpad = Touchpad

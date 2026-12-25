@@ -1,7 +1,7 @@
 #pragma once
 // GTK4 + Cairo UI windows for BatteryHub on Linux (1:1 parity with Windows GUI):
 // - Battery History & Runtime Insights viewer (src/battery_history.cpp parity)
-// - Device Rename dialog (src/rename_dialog.cpp parity)
+// - Device Rename dialog
 // - Floating Taskbar/Desktop Widget strip (src/widget.cpp parity)
 
 #include "../platform_compat.h"

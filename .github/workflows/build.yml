@@ -63,7 +63,9 @@ jobs:
           name: BatteryHub
           path: dist/*
 
-  # Only this job can publish, and only for version tags pushed by the maintainer.
+  # Only this job can create a release, and only for version tags pushed by the maintainer. It makes a
+  # draft: the repository has immutable releases, so files can only be swapped (for the Authenticode-signed
+  # build) and SHA256SUMS.txt.sig added before publishing. See docs/releasing.md.
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
@@ -77,4 +79,5 @@ jobs:
           path: dist
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          draft: true
           files: dist/*

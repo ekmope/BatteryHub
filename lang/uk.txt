@@ -37,11 +37,8 @@ Language = Мова
 Refresh now = Оновити зараз
 Start with Windows = Запускати разом із Windows
 Exit = Вихід
+The site answered with an error ({code}). Please try again later. = Сайт відповів з помилкою ({code}). Будь ласка, спробуйте пізніше.
 Device = Пристрій
-Type = Тип
-Your name = Ваше ім'я
-Notes = Нотатки
-Send = Надіслати
 Close = Закрити
 Other monitor = Інший монітор
 Display {number} = Дисплей {number}
@@ -60,7 +57,7 @@ Low = Низький
 Critical = Критичний
 Empty = Розряджений
 
-# Device types (request window)
+# Device types
 mouse = миша
 headset = гарнітура
 keyboard = клавіатура

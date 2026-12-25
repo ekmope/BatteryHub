@@ -45,11 +45,8 @@ Language = Idioma
 Refresh now = Atualizar agora
 Start with Windows = Iniciar com o Windows
 Exit = Sair
+The site answered with an error ({code}). Please try again later. = O site respondeu com um erro ({code}). Tente novamente mais tarde.
 Device = Dispositivo
-Type = Tipo
-Your name = Seu nome
-Notes = Observações
-Send = Enviar
 Close = Fechar
 Other monitor = Outro monitor
 Display {number} = Monitor {number}
@@ -228,7 +225,6 @@ Animate charging devices = Animar dispositivos carregando
 Show on MyDockFinder (experimental) = Mostrar no MyDockFinder (experimental)
 Also on DisplayFusion taskbars = Também nas barras de tarefas do DisplayFusion
 
-Steps = Passos
 
 # Updates
 BatteryHub was installed with Scoop. To update, run: scoop update batteryhub = O BatteryHub foi instalado com o Scoop. Para atualizar, execute: scoop update batteryhub

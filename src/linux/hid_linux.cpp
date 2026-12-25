@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <climits>
 #include <cwctype>
 #include <cstdio>
 #include <cstring>
@@ -322,8 +323,39 @@ bool HidDev::GetFeatureByte(BYTE reportId, BYTE& value) {
 // ---- helpers (same behaviour as the Windows backend) ------------------------------------------
 
 std::wstring HidProduct(const HidColl& c) { return c.product; }
-// Linux has no Windows device-container ids; the hidraw path identifies the interface.
-std::wstring HidContainer(const std::wstring& path) { return path; }
+
+// Identifier of the physical device behind a hidraw node, the counterpart of the
+// Windows container id.  Interfaces of one USB receiver share the parent USB
+// device path; Bluetooth and other virtual HIDs have no USB parent to strip, so
+// their HID device path is used as is.
+std::wstring HidContainer(const std::wstring& path) {
+    std::string node = fs::path(WideToUtf8(path)).filename().string();
+    std::string sys = "/sys/class/hidraw/" + node + "/device";
+
+    char resolved[PATH_MAX];
+    if (realpath(sys.c_str(), resolved) == nullptr) {
+        return path;  // unknown: fall back to the node itself, still stable
+    }
+
+    // /sys/devices/.../usb1/1-1/1-1:1.0/0003:3554:FC0A.0001
+    //                          ^ interface: cut here, keep up to the USB device
+    std::string full = resolved;
+    std::string container = full;
+    size_t pos = 0;
+    while (pos < full.size()) {
+        size_t next = full.find('/', pos);
+        if (next == std::string::npos) next = full.size();
+        std::string comp = full.substr(pos, next - pos);
+        size_t colon = comp.find(':');
+        if (colon != std::string::npos && comp.find('.', colon) != std::string::npos) {
+            container = full.substr(0, pos);
+            if (!container.empty() && container.back() == '/') container.pop_back();
+            break;
+        }
+        pos = next + 1;
+    }
+    return Utf8ToWide(container);
+}
 
 std::wstring Hex4(USHORT v) {
     wchar_t b[8];
@@ -356,6 +388,7 @@ static bool Contains(const std::wstring& hay, const wchar_t* needle) {
 DeviceKind GuessKind(const std::wstring& name) {
     std::wstring n;
     for (wchar_t ch : name) n.push_back((wchar_t)towlower((wint_t)ch));
+    if (Contains(n, L"trackpad") || Contains(n, L"touchpad")) return DeviceKind::Touchpad;
     if (Contains(n, L"mouse") || Contains(n, L"mice") || Contains(n, L"trackball")) return DeviceKind::Mouse;
     if (Contains(n, L"keyboard") || Contains(n, L"keys")) return DeviceKind::Keyboard;
     if (Contains(n, L"controller") || Contains(n, L"gamepad") || Contains(n, L"xbox") ||
@@ -369,14 +402,17 @@ DeviceKind GuessKind(const std::wstring& name) {
 }
 
 DeviceKind KindFromCollections(const std::vector<HidColl>& all, USHORT vid, USHORT pid) {
-    bool mouse = false, pad = false, kbd = false;
+    bool touchpad = false, mouse = false, pad = false, kbd = false;
     for (const auto& c : all) {
-        if (c.vid != vid || c.pid != pid || (c.caps.UsagePage && c.caps.UsagePage != 0x01)) continue;
+        if (c.vid != vid || c.pid != pid) continue;
+        if (c.caps.UsagePage == 0x0D && c.caps.Usage == 0x05) { touchpad = true; continue; }
+        if (c.caps.UsagePage && c.caps.UsagePage != 0x01) continue;
         if (!c.caps.Usage) continue;
         mouse |= c.caps.Usage == 0x02;
         pad |= c.caps.Usage == 0x04 || c.caps.Usage == 0x05;
         kbd |= c.caps.Usage == 0x06;
     }
+    if (touchpad) return DeviceKind::Touchpad;
     if (mouse) return DeviceKind::Mouse;
     if (pad) return DeviceKind::Gamepad;
     if (kbd) return DeviceKind::Keyboard;

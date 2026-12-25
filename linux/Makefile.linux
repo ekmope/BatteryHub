@@ -22,6 +22,7 @@ DRIVERS := \
     src/drivers/ajazz_ak992.cpp \
     src/drivers/akg.cpp \
     src/drivers/akko.cpp \
+    src/drivers/akko_keyboard.cpp \
     src/drivers/alienware.cpp \
     src/drivers/arbiter.cpp \
     src/drivers/areson.cpp \
@@ -54,17 +55,21 @@ DRIVERS := \
     src/drivers/finalmouse.cpp \
     src/drivers/flydigi.cpp \
     src/drivers/fractal.cpp \
+    src/drivers/gamebooster.cpp \
     src/drivers/gamesir.cpp \
     src/drivers/gamesir_sapjoy.cpp \
     src/drivers/gamesir_sapjoy_protocol.cpp \
     src/drivers/glorious.cpp \
     src/drivers/headsetcontrol.cpp \
+    src/drivers/hecate_g5m_pro.cpp \
     src/drivers/hyperx.cpp \
+    src/drivers/ikf.cpp \
     src/drivers/jabra.cpp \
     src/drivers/jbl.cpp \
     src/drivers/keychron.cpp \
     src/drivers/kysona.cpp \
     src/drivers/lamzu.cpp \
+    src/drivers/logitech_centurion.cpp \
     src/drivers/logitech.cpp \
     src/drivers/logitech_g435_0adf.cpp \
     src/drivers/logitech_g735.cpp \
@@ -101,6 +106,7 @@ DRIVERS := \
     src/drivers/rog.cpp \
     src/drivers/rongyuan.cpp \
     src/drivers/royal_kludge.cpp \
+    src/drivers/scuf.cpp \
     src/drivers/scyrox.cpp \
     src/drivers/semico.cpp \
     src/drivers/sinowealth_receiver.cpp \
@@ -108,6 +114,7 @@ DRIVERS := \
     src/drivers/sonix.cpp \
     src/drivers/sprime.cpp \
     src/drivers/steam_controller.cpp \
+    src/drivers/sony_pulse3d.cpp \
     src/drivers/steelseries.cpp \
     src/drivers/steelseries_elite.cpp \
     src/drivers/switch_pro.cpp \
@@ -120,6 +127,7 @@ DRIVERS := \
     src/drivers/wlmouse.cpp \
     src/drivers/wobkey.cpp \
     src/drivers/xenta_protocol.cpp \
+    src/drivers/xiaomi.cpp \
     src/drivers/xiberia.cpp \
     src/drivers/zebronics.cpp \
     src/drivers/zenith.cpp \
@@ -176,6 +184,19 @@ endif
 	$(CXX) $(CXXFLAGS) tests/xbox_bluetooth_identity_test.cpp -o build/linux/xbox_bluetooth_identity_test && ./build/linux/xbox_bluetooth_identity_test
 	$(CXX) $(CXXFLAGS) tests/update_core_test.cpp src/update_core.cpp -o build/linux/update_core_test && ./build/linux/update_core_test
 	$(CXX) $(CXXFLAGS) tests/alienware_driver_test.cpp src/drivers/alienware.cpp -o build/linux/alienware_driver_test && ./build/linux/alienware_driver_test
+	$(CXX) $(CXXFLAGS) tests/akko_keyboard_driver_test.cpp src/drivers/akko_keyboard.cpp -o build/linux/akko_keyboard_driver_test && ./build/linux/akko_keyboard_driver_test
+	$(CXX) $(CXXFLAGS) tests/atk_keyboard_driver_test.cpp src/drivers/atk_keyboard.cpp -o build/linux/atk_keyboard_driver_test && ./build/linux/atk_keyboard_driver_test
+	$(CXX) $(CXXFLAGS) tests/atk_zero_driver_test.cpp src/drivers/atk_bitmouse.cpp -o build/linux/atk_zero_driver_test && ./build/linux/atk_zero_driver_test
+	$(CXX) $(CXXFLAGS) tests/audeze_retry_test.cpp -o build/linux/audeze_retry_test && ./build/linux/audeze_retry_test
+	$(CXX) $(CXXFLAGS) tests/aula_headset_driver_test.cpp src/drivers/aula_headset.cpp -o build/linux/aula_headset_driver_test && ./build/linux/aula_headset_driver_test
+	$(CXX) $(CXXFLAGS) tests/endgame_driver_test.cpp src/drivers/endgame.cpp -o build/linux/endgame_driver_test && ./build/linux/endgame_driver_test
+	$(CXX) $(CXXFLAGS) tests/gamesir_sapjoy_driver_test.cpp src/drivers/gamesir_sapjoy.cpp src/drivers/gamesir_sapjoy_protocol.cpp -o build/linux/gamesir_sapjoy_driver_test && ./build/linux/gamesir_sapjoy_driver_test
+	$(CXX) $(CXXFLAGS) tests/gamesir_sapjoy_protocol_test.cpp src/drivers/gamesir_sapjoy_protocol.cpp -o build/linux/gamesir_sapjoy_protocol_test && ./build/linux/gamesir_sapjoy_protocol_test
+	$(CXX) $(CXXFLAGS) tests/kysona_fb40_test.cpp src/drivers/kysona.cpp -o build/linux/kysona_fb40_test && ./build/linux/kysona_fb40_test
+	$(CXX) $(CXXFLAGS) tests/pressplay_icarus_test.cpp src/drivers/pressplay_icarus.cpp -o build/linux/pressplay_icarus_test && ./build/linux/pressplay_icarus_test
+	$(CXX) $(CXXFLAGS) tests/razer_connection_test.cpp src/drivers/razer.cpp -o build/linux/razer_connection_test && ./build/linux/razer_connection_test
+	$(CXX) $(CXXFLAGS) tests/receiver_frames_test.cpp -o build/linux/receiver_frames_test && ./build/linux/receiver_frames_test
+	$(CXX) $(CXXFLAGS) tests/vgn_protocol_test.cpp src/drivers/vgn_protocol.cpp -o build/linux/vgn_protocol_test && ./build/linux/vgn_protocol_test
 
 clean:
 	rm -rf build/linux $(TARGET)

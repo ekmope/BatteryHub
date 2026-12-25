@@ -85,11 +85,8 @@ Check battery every = Controlla batteria ogni
 Refresh now = Aggiorna ora
 Start with Windows = Avvia con Windows
 Exit = Esci
+The site answered with an error ({code}). Please try again later. = Il sito ha riportato l'errore {code}. Per favore, riprova più tardi.
 Device = Dispositivo
-Type = Tipo
-Your name = Il tuo nome
-Notes = Note
-Send = Invia
 Close = Chiudi
 Other monitor = Altro schermo
 Display {number} = Schermo {number}
@@ -108,7 +105,7 @@ Low = Basso
 Critical = Critico
 Empty = Scarico
 
-# Device types (request window)
+# Device types
 mouse = mouse
 keyboard = tastiera
 headset = cuffie

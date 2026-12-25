@@ -38,11 +38,16 @@ std::vector<std::pair<USHORT, USHORT>> IgnoredDevices() {
 
 }  // namespace
 
-std::vector<DeviceStatus> PollAllDevices() {
+DevicePollSnapshot PollDevicesSnapshot() {
+    DevicePollSnapshot snapshot;
     PollContext ctx;
     ctx.seenBefore = &battery_history::KeysAtStartup();
-    ctx.colls = EnumHid();
+    auto inventory = EnumHidInventory();
+    ctx.colls = std::move(inventory.colls);
+    snapshot.presentTransports = std::move(inventory.presentTransports);
+    snapshot.inventoryComplete = inventory.complete;
     auto ignored = IgnoredDevices();
+    snapshot.ignoredProducts.insert(ignored.begin(), ignored.end());
     if (!ignored.empty())
         ctx.colls.erase(std::remove_if(ctx.colls.begin(), ctx.colls.end(), [&](const HidColl& c) {
                             return std::find(ignored.begin(), ignored.end(), std::make_pair(c.vid, c.pid)) != ignored.end();
@@ -54,7 +59,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollAula(ctx);       // before Kysona (shares the 3554 vendor id) and SONiX (shares 05AC:024F)
     PollAulaMouse(ctx);
     PollAulaHeadset(ctx);
-    PollEweadn(ctx);     // BeiYing mice: EWEADN S9 on 372E:1026/1033/103D/1055 receivers or 1027/1029/105E/108D cables, RK M3 on 1019 / 102A (AULA keeps 106C)
+    PollEweadn(ctx);     // BeiYing mice: EWEADN S9 on 372E:1026/1033/103D/1055 receivers or 1027/1029/105E/108D cables, RK M3 on 1019 / 102A, RK MG5 on 103F (AULA keeps 106C)
     PollDareu(ctx);
     PollPiao(ctx);       // IPI PIAO mouse on 372E:1014 receiver (and wired 1015/1028/1056)
     PollZenith(ctx);
@@ -69,6 +74,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollAtkBitmouse(ctx);  // before Kysona, which would probe the NK dongle with the wrong protocol
     PollChimera(ctx);      // Chimera V2 mouse (3554:F512), before Kysona which shares the 3554 vendor id
     PollHub5565Headsets(ctx);  // ATK N9 V2 headsets (373B), before Kysona, which would send them mouse frames
+    PollHecateG5mPro(ctx);
     PollKysona(ctx);
     PollKeychron(ctx);
     PollIChipKeyboard(ctx);
@@ -86,11 +92,13 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollWlmouse(ctx);
     PollFinalmouse(ctx);
     PollScyrox(ctx);
+    PollPwnage(ctx);     // PUC Pro Symm 3 Wireless Mouse (3662:2012), read-only report 08 battery query
     PollNinjutso(ctx);
     PollSprime(ctx);
     PollRawm(ctx);
     PollBloody(ctx);
     PollAkko(ctx);
+    PollAkkoKeyboard(ctx);
     PollRongyuan(ctx);
     PollVgnTurbo(ctx);   // VGN Dragonfly Turbo (391D kc2), before the VGN client
     PollVgnClient(ctx);  // VGN: after the drivers that already claim VGN ids (320F ATK keyboards, 3554 Kysona/AULA, 3151 Rongyuan)
@@ -109,6 +117,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollFractal(ctx);
     PollJabra(ctx);
     PollJbl(ctx);
+    PollIkf(ctx);
     PollRog(ctx);
     PollZowie(ctx);
     PollRoyalKludge(ctx);
@@ -121,6 +130,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollMachenike(ctx);  // before Ajazz in PollMiscMice, which shares the L7's 248A vendor id
     PollNiceboy(ctx);    // exact 248A:FA02 match, also before the Ajazz / Delux pollers
     PollMchoseModern(ctx);
+    PollXiaomi(ctx);  // exact Xiaomi 2717:50FC match
     PollMchoseHeadset(ctx);
     PollMchoseV9Pro(ctx);
     PollMchoseV9Turbo(ctx);  // V9 Turbo family: bare frame, not the MC one above
@@ -130,6 +140,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollFantech(ctx);
     PollRaigor(ctx);
     PollDexp(ctx);  // exact 32C2:0027 match
+    PollGamebooster(ctx);  // exact 36A4 / B6A4:4000 / 4001 match
     PollSolakaka(ctx);  // exact ELAN 04F3:026E / 026F match
     PollRazerHeadsets(ctx);  // before the generic Razer driver, which shares the vendor id
     PollRazerKrakenV3Pro(ctx);  // likewise
@@ -137,6 +148,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollHyperX(ctx);
     PollLogitechG435(ctx);  // before the HID++ driver, which shares the vendor id
     PollLogitechG435Acb(ctx);  // likewise
+    PollGraphite(ctx);  // same 4C4A:4155 receiver as the G435; claims only when the headset answers
     PollLogitechG435Jieli(ctx);
     PollLogitechG735(ctx);  // likewise
     PollLogitechCenturion(ctx);  // likewise
@@ -154,6 +166,7 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollAkg(ctx);
     PollNzxt(ctx);
     PollPlantronics(ctx);
+    PollScuf(ctx);
     PollCorsair(ctx);
     PollCoolerMaster(ctx);
     PollPlayStation(ctx);
@@ -178,10 +191,12 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollSoundcore(ctx);   // before the Bluetooth fallback: works even with Hands-Free AG disabled
     PollMoondrop(ctx);
     PollDarkrim(ctx);
+    PollZhuAudio(ctx);
     PollAlienware(ctx);
     PollMaono(ctx);  // MAONO PD200W receiver (352F:040E), experimental battery query
     PollPressPlayIcarus(ctx);
     PollMl903Nearlink(ctx);
+    PollKnownReceivers(ctx);  // after the vendor drivers: exact ids that use a shared protocol
     PollHidBatteryClass(ctx);
     PollHeadsetControl(ctx);
     PollJblSpeaker(ctx);  // before the Bluetooth fallback, which skips devices already listed by name
@@ -192,7 +207,14 @@ std::vector<DeviceStatus> PollAllDevices() {
     PollXInput(ctx);
     PollUnsupported(ctx);  // menu only: "No battery info"
     TagBluetoothControllers(ctx);  // for "Disconnect idle Bluetooth controllers"
-    return DedupeByKey(std::move(ctx.out));
+    snapshot.transportOutcomes = std::move(ctx.transportOutcomes);
+    snapshot.slotOutcomes = std::move(ctx.slotOutcomes);
+    snapshot.devices = DedupeByKey(std::move(ctx.out));
+    return snapshot;
+}
+
+std::vector<DeviceStatus> PollAllDevices() {
+    return PollDevicesSnapshot().devices;
 }
 
 std::wstring DumpHidCollections() {

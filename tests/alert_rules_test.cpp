@@ -131,28 +131,138 @@ int main() {
         d.asleep = false;
         assert(at(5, kDisabled) == LowAlert::None);
     }
+    {   // Some USB links report charging without a live percentage.
+        DeviceStatus d;
+        LowLatch latch{ true, true, true };
+        bool single = true;
+        auto silent = [&] {
+            assert(!ShouldNotify(d, 20, single));
+            assert(EvaluateLow(d, 20, latch) == LowAlert::None);
+        };
+        silent();  // unknown without charging
+        d.charging = true;
+        d.asleep = true;
+        silent();
+        d.asleep = false;
+        d.connected = false;
+        silent();
+        d.connected = true;
+        d.percent = 188;  // invalid raw data
+        silent();
+        assert(single && latch.low && latch.critical && latch.emergency);
+        d.percent = -1;
+        silent();
+        assert(!single && !latch.low && !latch.critical && !latch.emergency);
+        d.charging = false;
+        d.percent = 19;
+        assert(ShouldNotify(d, 20, single));
+        assert(EvaluateLow(d, 20, latch) == LowAlert::Low);
+        silent();
+    }
     {   // "Fully charged" (PR #3946)
         DeviceStatus d;
         d.charging = true;
-        bool warned = false;
+        ChargedLatch latch;
         d.percent = 100;
-        assert(!ShouldNotifyCharged(d, -1, warned) && warned);   // already full when first seen
+        assert(!ShouldNotifyCharged(d, -1, latch) && latch.warned);   // already full when first seen
         d.charging = false; d.percent = 99;
-        assert(!ShouldNotifyCharged(d, 100, warned) && !warned);  // unplugged: re-armed
+        assert(!ShouldNotifyCharged(d, 100, latch) && !latch.warned);  // unplugged: re-armed
         d.charging = true; d.percent = 98;
-        assert(!ShouldNotifyCharged(d, 99, warned));
+        assert(!ShouldNotifyCharged(d, 99, latch));
         d.percent = 100;
-        assert(ShouldNotifyCharged(d, 98, warned));
-        assert(!ShouldNotifyCharged(d, 100, warned));             // once per charge
+        assert(ShouldNotifyCharged(d, 98, latch));
+        assert(!ShouldNotifyCharged(d, 100, latch));             // once per charge
         d.charging = false; d.percent = 95;
-        ShouldNotifyCharged(d, 100, warned);
+        ShouldNotifyCharged(d, 100, latch);
         d.charging = true; d.full = true; d.percent = 96;
-        assert(ShouldNotifyCharged(d, 95, warned));               // the device's own full flag counts
+        assert(ShouldNotifyCharged(d, 95, latch));               // the device's own full flag counts
         d.full = false; d.charging = false; d.percent = 90;
-        ShouldNotifyCharged(d, 96, warned);
+        ShouldNotifyCharged(d, 96, latch);
         d.charging = true; d.percent = 100; d.asleep = true;
-        assert(!ShouldNotifyCharged(d, 99, warned));              // stale reading
+        assert(!ShouldNotifyCharged(d, 99, latch));              // stale reading
+    }
+    {   // Charging with no percentage is evidence only for a later explicit full report.
+        ChargedLatch latch;
+        DeviceStatus charging, full;
+        charging.charging = true;
+        full.percent = 100;
+        full.full = true;
+        assert(!ShouldNotifyCharged(full, -1, latch));  // starts full
+        assert(!ShouldNotifyCharged(charging, 100, latch));
+        assert(!ShouldNotifyCharged(full, -1, latch));  // still plugged in
+        DeviceStatus wireless;
+        wireless.percent = 100;
+        assert(!ShouldNotifyCharged(wireless, 100, latch));
+        assert(!ShouldNotifyCharged(charging, 100, latch));
+        assert(!ShouldNotifyCharged(DeviceStatus{}, -1, latch));  // timeout
+        assert(ShouldNotifyCharged(full, -1, latch));
+        assert(!ShouldNotifyCharged(full, 100, latch));
+        assert(!ShouldNotifyCharged(wireless, 100, latch));
+        for (auto invalid : { -2, 101 }) {
+            charging.percent = invalid;
+            assert(!ShouldNotifyCharged(charging, -1, latch));
+            assert(!latch.chargingWithoutLevel);
+        }
+        charging.percent = -1;
+        charging.asleep = true;
+        assert(!ShouldNotifyCharged(charging, -1, latch));
+        assert(!ShouldNotifyCharged(full, -1, latch));
     }
 
+    {   // Explicit power can finish below 100%, or stay charging at 100%.
+        DeviceStatus d;
+        d.batteryBand = BatteryBand::Normal;
+        d.percent = 100;
+        d.chargeKnown = d.charging = true;
+        ChargedLatch cycle;
+        assert(!d.FullyCharged() && !ShouldNotifyCharged(d, 99, cycle));
+        d.charging = d.chargeKnown = false;
+        assert(d.PowerPending() && !ShouldNotifyCharged(d, 100, cycle));
+        d.MissedPowerReport();
+        assert(d.percent == -1 && !d.BatteryWarning() && !ShouldNotifyCharged(d, 100, cycle));
+        d.percent = 100;
+        d.chargeKnown = d.full = true;
+        assert(d.FullyCharged() && ShouldNotifyCharged(d, -1, cycle));
+        assert(!ShouldNotifyCharged(d, 100, cycle));
+        d.full = false;
+        assert(!ShouldNotifyCharged(d, 100, cycle));  // unplugged
+        d.percent = 98;
+        d.charging = true;
+        assert(!ShouldNotifyCharged(d, 100, cycle));
+        d.charging = false;
+        d.full = true;
+        assert(d.FullyCharged() && ShouldNotifyCharged(d, 98, cycle));
+        ChargedLatch startup;
+        assert(!ShouldNotifyCharged(d, -1, startup));
+    }
+    {
+        DeviceStatus d;
+        d.percent = 5;
+        d.batteryBand = BatteryBand::Critical;
+        LowLatch levels;
+        bool low = false, limit = true;
+        assert(d.PowerPending() && !d.BatteryWarning());
+        assert(!ShouldNotifyChargeLimit(d, 80, 79, limit) && limit);
+        assert(!ShouldNotify(d, 20, low) && EvaluateLow(d, 20, levels) == LowAlert::None);
+        d.chargeKnown = true;
+        assert(d.BatteryWarning() && ShouldNotify(d, 20, low));
+        assert(EvaluateLow(d, 20, levels) == LowAlert::Emergency);
+        d.chargeKnown = false;
+        assert(!ShouldNotify(d, 20, low) && low);
+        assert(EvaluateLow(d, 20, levels) == LowAlert::None && levels.emergency);
+        d.chargeKnown = d.charging = true;
+        assert(!d.BatteryWarning() && !ShouldNotify(d, 20, low) && !low);
+        assert(EvaluateLow(d, 20, levels) == LowAlert::None && !levels.emergency);
+        d.charging = false;
+        d.full = true;
+        assert(!d.BatteryWarning() && !ShouldNotify(d, 20, low));
+        assert(EvaluateLow(d, 20, levels) == LowAlert::None);
+        d.MissedPowerReport();
+        assert(!d.charging && !d.full && !d.chargeKnown && d.percent == -1);
+        DeviceStatus legacy;
+        legacy.percent = 10;
+        legacy.MissedPowerReport();
+        assert(legacy.percent == 10);
+    }
     std::puts("Smart Battery Alerts policy tests passed");
 }

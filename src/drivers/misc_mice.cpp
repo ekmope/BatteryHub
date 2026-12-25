@@ -3,8 +3,8 @@
 //    output report B5 [06],
 //    reply report B4, byte 20 = level (+128 while charging). The cable (FFF1) reports no battery.
 //    From github.com/Jacobz888/LGSTrayBattery-MotospeedX6.
-//  * Xenta receivers (Delux M900 Pro, Attack Shark X6 / R1 / X11 / X3 Max / V3 Pro / V6; VID 1D57): the receiver
-//    broadcasts input report 03 on usage page 000A every ~2 s: [03][model][40][state][percent],
+//  * Xenta receivers (Delux M900 Pro, Attack Shark X6 / R1 / X11 / X3 Max / V3 Pro / V6 / G3 Pro; VID 1D57):
+//    the receiver broadcasts input report 03 on usage page 000A every ~2 s: [03][model][40][state][percent],
 //    state 2 = full, 3 = charging (percent frozen). From github.com/AeonArcHQ/omarchy-delux-m900.
 //    The Attack Shark V6 (model 24) sends 41 instead of 40 in byte 2 ("03 24 41 01 64" on battery at
 //    100%, read from a 1D57:FA60 receiver), so both values are accepted.
@@ -52,6 +52,9 @@
 //    FF00 / usage 01. A SET_FEATURE status query [0C][01][20][00][seq...] is answered via
 //    GET_FEATURE 0x0C: bytes [8..11] ASCII model ("M802"), [15] sensor, [18] percent, [19] state
 //    (0 = discharging, 1 = charging, 2 = full). The dongle requires incrementing sequence numbers in byte 4.
+//    The same query reads the AULA SC580 SE (248D:5B5F receiver, 5B5E cable, issue #4530) and the Lenovo Legion M6X
+//    (17EF:61AF, issue #4792), both confirmed by their owners. Legion M6X Pro (17EF:61B7) and the Fuhlen receiver
+//    088D:052F / cable 052E show the same single FF00:0001 33-byte feature collection (device requests, untested).
 //  * Wraith W1 (Standard / Freestyle) on the same PixArt ids 093A:522C / 622C and collection FF05, but its
 //    firmware uses a different command map: on the W1, 89 reads profile settings, not the status. All
 //    commands are 8-byte feature reports with report id 09. Model check first: SET_FEATURE [09][8F]
@@ -95,12 +98,14 @@ bool ReadUntil(HidDev& d, std::vector<BYTE>& r, int timeoutMs, Match match) {
 }
 
 void PollMotospeed(PollContext& ctx) {
-    for (USHORT pid : { (USHORT)0xFFE0, (USHORT)0xFFE1, (USHORT)0xFFE5, (USHORT)0xFFF2, (USHORT)0xFFF1 }) {
+    for (USHORT pid : { (USHORT)0xFFE0, (USHORT)0xFFE1, (USHORT)0xFFE5, (USHORT)0xFFE6, (USHORT)0xFFE7, (USHORT)0xFFF2, (USHORT)0xFFF1 }) {
         if (ctx.IsClaimed(0x0BDA, pid)) continue;
         for (const HidColl* c : ctx.Find(0x0BDA, pid, [](const HidColl& c) { return c.iface == 4 && c.outLen() >= 21; })) {
             DeviceStatus s;
             s.key = L"motospeed:" + Hex4(pid);
-            s.name = L"Motospeed X6";
+            // FFE6 / FFE7: other mice on the same Realtek receiver (device requests, untested).
+            const bool other = pid == 0xFFE6 || pid == 0xFFE7;
+            s.name = pid == 0xFFE6 ? L"L7 Mix 8K" : pid == 0xFFE7 ? L"AGM535R" : L"Motospeed X6";
             s.kind = DeviceKind::Mouse;
             if (pid == 0xFFF1) {  // plugged in: charging, no battery reading over the cable
                 s.via = L"USB cable";
@@ -115,6 +120,7 @@ void PollMotospeed(PollContext& ctx) {
             std::vector<BYTE> r;
             if (!ReadUntil(d, r, 1500, [](const std::vector<BYTE>& r) { return r.size() > 20 && r[0] == 0xB4; })) continue;
             int raw = r[20];
+            if (other && ((raw & 0x7F) < 1 || (raw & 0x7F) > 100)) continue;
             s.via = L"2.4 GHz receiver";
             s.charging = raw >= 128;
             s.percent = Clamp100(s.charging ? raw - 128 : raw);
@@ -124,7 +130,7 @@ void PollMotospeed(PollContext& ctx) {
     }
 }
 
-// Xenta receiver (1D57:FA60, FA61, FA65; cable FA55 / 2155), used by Delux and Attack Shark mice.
+// Xenta receiver (1D57:FA60, FA61, FA65; cable FA55 / 2155 / 2015 / 212C), used by Delux and Attack Shark mice.
 // FA61 is reported by an Attack Shark X6 (device request #2544, untested): same 000A:0000 collection
 // and the model code 0x10 already listed below for the X6 / R1.
 // M900 Pro reports model 30/event 40 (documented) and model 50/event 41 (captured from hardware).
@@ -151,6 +157,8 @@ const XentaModel kXentaModels[] = {
     { 0x4E, L"Attack Shark X3 Max", false },
     { 0xE5, L"Attack Shark V3 Pro", false },
     { 0x24, L"Attack Shark V6", false },
+    // "03 0E 40 01 4F" on 1D57:FA60, "03 0E 40 03 51" on cable 1D57:212C (hardware-tested).
+    { 0x0E, L"Attack Shark G3 Pro", false },
     { 0x08, L"Attack Shark X8 Pro", false },
     { 0x47, L"IO Nova SE", false },  // "03 47 40 01 64" on 1D57:FA60, from issue #3350
     { 0x10, L"Attack Shark X6 / R1", true },  // level reported in tens (0-10)
@@ -178,7 +186,8 @@ bool IsXentaStatus(const HidColl& c) {
 
 void PollXenta(PollContext& ctx) {
     // 2015: the IO Nova SE on its USB cable, which sends the receiver's frames itself (interface 2, 000A).
-    const USHORT pids[] = { 0xFA60, 0xFA61, 0xFA65, 0xFA55, 0x2155, 0x2015 };
+    // 212C: the Attack Shark G3 Pro on its USB cable (interface 2, 000A; level frozen while charging).
+    const USHORT pids[] = { 0xFA60, 0xFA61, 0xFA65, 0xFA55, 0x2155, 0x2015, 0x212C };
     std::set<std::wstring> present;
     for (USHORT pid : pids) {
         if (ctx.IsClaimed(0x1D57, pid)) continue;
@@ -230,7 +239,7 @@ void PollXenta(PollContext& ctx) {
                 GetTickCount64() - l.ardorConfirmedAt <= 45000;
             if (l.last.empty()) continue;
             if (!ardorActive && GetTickCount64() - l.lastFrameAt > 15000) continue;  // other Xenta / stale
-            bool cable = pid == 0xFA55 || pid == 0x2155 || pid == 0x2015;
+            bool cable = pid == 0xFA55 || pid == 0x2155 || pid == 0x2015 || pid == 0x212C;
             xenta_protocol::BatteryReport frame;
             if (!xenta_protocol::ParseBatteryReport(l.last, frame)) continue;
             BYTE code = frame.model, st = frame.state, level = frame.level;
@@ -590,14 +599,26 @@ void PollIncott(PollContext& ctx) {
 
 void PollDeluxM800(PollContext& ctx) {
     static BYTE s_deluxSeq = 0;
-    for (USHORT pid : { (USHORT)0x5B2E, (USHORT)0x5B2F }) {
-        if (ctx.IsClaimed(0x248A, pid)) continue;
-        for (const HidColl* c : ctx.Find(0x248A, pid, [](const HidColl& c) {
+    struct Link { USHORT vid, pid; bool receiver; const wchar_t *key, *name; USHORT receiverPid; };
+    static const Link kLinks[] = {
+        { 0x248A, 0x5B2E, false, L"delux:m800", L"Delux M800 Pro", 0x5B2F },
+        { 0x248A, 0x5B2F, true, L"delux:m800", L"Delux M800 Pro", 0 },
+        { 0x248D, 0x5B5E, false, L"aula:sc580se", L"AULA SC580 SE", 0x5B5F },
+        { 0x248D, 0x5B5F, true, L"aula:sc580se", L"AULA SC580 SE", 0 },
+        { 0x17EF, 0x61AF, true, L"legion:m6x", L"Lenovo Legion M6X", 0 },
+        { 0x17EF, 0x61B7, true, L"legion:m6xpro", L"Lenovo Legion M6X Pro", 0 },
+        { 0x088D, 0x052E, false, L"fuhlen:052f", L"Fuhlen wireless mouse", 0x052F },
+        { 0x088D, 0x052F, true, L"fuhlen:052f", L"Fuhlen wireless mouse", 0 },
+    };
+    for (const Link& link : kLinks) {
+        const USHORT vid = link.vid, pid = link.pid;
+        if (ctx.IsClaimed(vid, pid)) continue;
+        for (const HidColl* c : ctx.Find(vid, pid, [](const HidColl& c) {
                  return c.page() == 0xFF00 && c.usage() == 0x0001 && c.featLen() >= 33;
              })) {
             HidDev d;
             if (!d.OpenFeatureOnly(*c)) continue;
-            bool receiver = pid == 0x5B2F;
+            const bool receiver = link.receiver;
             std::vector<BYTE> req(c->featLen(), 0);
             req[0] = 0x0C;
             req[1] = 0x01;
@@ -624,8 +645,8 @@ void PollDeluxM800(PollContext& ctx) {
             if (pct > 100) continue;
             BYTE st = r[19];
             DeviceStatus s;
-            s.key = L"delux:m800";
-            s.name = L"Delux M800 Pro";
+            s.key = link.key;
+            s.name = link.name;
             // The original Ninjutso Sora uses the same receiver and protocol; its receiver names itself in the
             // HID product string ("Ninjutso Sora"), so show that name instead of the Delux one.
             std::wstring product = HidProduct(*c);
@@ -644,9 +665,9 @@ void PollDeluxM800(PollContext& ctx) {
                 s.percent = Clamp100(pct);
             }
             if (!receiver && s.connected) {
-                ctx.Claim(0x248A, 0x5B2F);
+                ctx.Claim(vid, link.receiverPid);
             }
-            ctx.Add(s, 0x248A, pid);
+            ctx.Add(s, vid, pid);
             break;
         }
     }

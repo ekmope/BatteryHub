@@ -90,11 +90,8 @@ Check battery every = Tần suất kiểm tra pin
 Refresh now = Làm mới ngay
 Start with Windows = Khởi động cùng Windows
 Exit = Thoát
+The site answered with an error ({code}). Please try again later. = Máy chủ phản hồi lỗi ({code}). Vui lòng thử lại sau.
 Device = Thiết bị
-Type = Loại thiết bị
-Your name = Tên của bạn
-Notes = Ghi chú
-Send = Gửi yêu cầu
 Close = Đóng
 Other monitor = Màn hình phụ
 Display {number} = Màn hình {number}
@@ -113,7 +110,7 @@ Low = Pin yếu
 Critical = Báo động (Sắp cạn)
 Empty = Hết pin
 
-# Device types (request window)
+# Device types
 mouse = Chuột
 keyboard = Bàn phím
 headset = Tai nghe

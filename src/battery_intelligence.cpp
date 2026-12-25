@@ -41,6 +41,7 @@ struct ActiveCharge {
     int startPercent = -1;
     int lastPercent = -1;
     bool reportedFull = false;
+    bool explicitPower = false;
 };
 
 std::map<std::wstring, ActiveCharge> g_activeCharges;
@@ -256,7 +257,7 @@ void Shutdown() {
     ReleaseSRWLockExclusive(&g_lock);
 }
 
-void ObserveDevice(const DeviceStatus& s, int64_t now) {
+void ObserveDevice(const DeviceStatus& s, int64_t now, int previousPercent) {
     AcquireSRWLockExclusive(&g_lock);
 
     // 1. Charging tracking
@@ -270,31 +271,41 @@ void ObserveDevice(const DeviceStatus& s, int64_t now) {
             c.deviceName = s.name;
             c.startTime = now;
             c.lastTime = now;
-            c.startPercent = s.percent >= 0 ? s.percent : 0;
-            c.lastPercent = c.startPercent;
-            c.reportedFull = s.full || s.percent >= 100;
+            c.startPercent = s.percent >= 0 ? s.percent : previousPercent;
+            c.lastPercent = s.percent;
+            c.reportedFull = s.FullyCharged();
+            c.explicitPower = s.chargeKnown;
             g_activeCharges[s.key] = c;
         } else {
             // Ongoing charge session
             itCharge->second.lastTime = now;
-            if (s.percent >= 0) itCharge->second.lastPercent = s.percent;
-            if (s.full || s.percent >= 100) itCharge->second.reportedFull = true;
+            if (s.percent >= 0) {
+                if (itCharge->second.startPercent < 0) {
+                    itCharge->second.startTime = now;
+                    itCharge->second.startPercent = s.percent;
+                }
+                itCharge->second.lastPercent = s.percent;
+            }
+            if (s.FullyCharged()) itCharge->second.reportedFull = true;
+            if (s.chargeKnown) itCharge->second.explicitPower = true;
         }
     } else {
         if (itCharge != g_activeCharges.end()) {
             // Charging stopped: record session if it lasted at least 60 seconds
             const ActiveCharge& c = itCharge->second;
             int64_t durSec = now - c.startTime;
-            if (durSec >= 60 && c.startPercent >= 0) {
+            const int endPercent = s.percent >= 0 ? s.percent : c.lastPercent;
+            if (durSec >= 60 && c.startPercent >= 0 && endPercent >= 0) {
                 ChargingSession sess;
                 sess.deviceKey = s.key;
                 sess.deviceName = c.deviceName.empty() ? s.name : c.deviceName;
                 sess.startTime = c.startTime;
                 sess.endTime = now;
                 sess.startPercent = c.startPercent;
-                sess.endPercent = s.percent >= 0 ? s.percent : c.lastPercent;
+                sess.endPercent = endPercent;
                 sess.durationMinutes = static_cast<int>(durSec / 60);
-                sess.completed = c.reportedFull || sess.endPercent >= 98 || s.full;
+                sess.completed = c.reportedFull || s.full ||
+                                 (!c.explicitPower && !s.chargeKnown && sess.endPercent >= 98);
                 g_chargingSessions.push_back(sess);
                 if (g_chargingSessions.size() > kMaxChargingSessions) {
                     g_chargingSessions.erase(g_chargingSessions.begin());

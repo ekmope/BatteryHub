@@ -5,6 +5,7 @@ set(WB_PORTABLE_DRIVERS
     ajazz_ak992.cpp
     akg.cpp
     akko.cpp
+    akko_keyboard.cpp
     alienware.cpp
     arbiter.cpp
     areson.cpp
@@ -37,18 +38,22 @@ set(WB_PORTABLE_DRIVERS
     finalmouse.cpp
     flydigi.cpp
     fractal.cpp
+    gamebooster.cpp
     gamesir.cpp
     gamesir_sapjoy.cpp
     gamesir_sapjoy_protocol.cpp
     glorious.cpp
     headsetcontrol.cpp
+    hecate_g5m_pro.cpp
     hyperx.cpp
+    ikf.cpp
     jabra.cpp
     jbl.cpp
     keychron.cpp
     kysona.cpp
     lamzu.cpp
     logitech.cpp
+    logitech_centurion.cpp
     logitech_g435_0adf.cpp
     logitech_g735.cpp
     machenike.cpp
@@ -84,6 +89,7 @@ set(WB_PORTABLE_DRIVERS
     rog.cpp
     rongyuan.cpp
     royal_kludge.cpp
+    scuf.cpp
     scyrox.cpp
     semico.cpp
     sinowealth_receiver.cpp
@@ -91,6 +97,7 @@ set(WB_PORTABLE_DRIVERS
     sonix.cpp
     sprime.cpp
     steam_controller.cpp
+    sony_pulse3d.cpp
     steelseries.cpp
     steelseries_elite.cpp
     switch_pro.cpp
@@ -103,6 +110,7 @@ set(WB_PORTABLE_DRIVERS
     wlmouse.cpp
     wobkey.cpp
     xenta_protocol.cpp
+    xiaomi.cpp
     xiberia.cpp
     zebronics.cpp
     zenith.cpp

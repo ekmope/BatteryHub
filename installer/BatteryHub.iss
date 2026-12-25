@@ -1,4 +1,4 @@
-﻿; Inno Setup script for BatteryHub (https://jrsoftware.org/isinfo.php).
+; Inno Setup script for BatteryHub (https://jrsoftware.org/isinfo.php).
 ; Per-user install by default: no administrator rights needed, installs to %LOCALAPPDATA%\Programs.
 ; Setup also offers "Install for all users" (Program Files, needs administrator rights).
 ; Build with installer\build-installer.ps1 (or: ISCC /DAppVersion=1.2.3 installer\BatteryHub.iss).
@@ -78,6 +78,7 @@ Filename: "{app}\BatteryHub.exe"; Parameters: "--quit"; Flags: runhidden waitunt
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 
 var
   AppClosedForUpdate: Boolean;  { PrepareToInstall closed the running app for an in-app update }
@@ -233,7 +234,12 @@ begin
   begin
     { Same value the app's own "Start with Windows" menu item writes, so the two stay in sync. }
     if WizardIsTaskSelected('autostart') then
-      RegWriteStringValue(HKCU, RunKey, 'WirelessBattery', InstalledRunValue())
+    begin
+      RegWriteStringValue(HKCU, RunKey, 'WirelessBattery', InstalledRunValue());
+      { Ticked by hand: also undo a switch-off in Task Manager, or Windows would never start it. }
+      if not WizardSilent() then
+        RegDeleteValue(HKCU, ApprovedKey, 'WirelessBattery');
+    end
     else
       RemoveOwnAutostart();
   end;

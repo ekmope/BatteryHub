@@ -20,8 +20,20 @@ void Close();
 // Returns true if the dashboard window is currently open.
 bool IsOpen();
 
+// Draws it anew in the chosen style.
+void Restyle();
+
+// A historical percentage is display-only. The sample passed to estimators
+// has no current percentage, charging state or component levels in that case.
+struct Device {
+    DeviceStatus sample;
+    int displayedPercent;
+    std::wstring reason;
+    std::wstring age;
+    bool dim;
+};
 // Updates live device data when new poll results arrive.
-void UpdateDevices(const std::vector<DeviceStatus>& devices, const battery_history::Store& store);
+void UpdateDevices(std::vector<Device> devices, const battery_history::Store& store);
 
 // Selects a specific device by key and switches to the Details tab.
 void SelectDevice(const std::wstring& key);
